@@ -63,6 +63,8 @@ export interface RenderInput {
   sourceHeight: number;
   edit: VelumEditDocument;
   mode: RenderMode;
+  /** Preview quality hint: 'interactive' scales down dynamically during pointer drag; 'full' uses target resolution. */
+  quality?: 'interactive' | 'full';
   /** Optional long-edge cap in pixels; omit for full native resolution after crop. */
   maxDimension?: number;
   /** Resolved 3D LUT data when `edit.filter.id` is set. */

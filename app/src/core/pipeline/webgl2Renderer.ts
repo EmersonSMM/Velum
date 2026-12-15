@@ -18,6 +18,7 @@ import {
   type RenderErrorCode,
   type RenderInput,
   type RenderOutput,
+  type RenderSource,
   type RendererCapabilities,
 } from './types';
 
@@ -398,6 +399,33 @@ interface CachedLutState {
   atlas: Lut2DAtlas;
 }
 
+const renderSourceIds = new WeakMap<RenderSource, number>();
+let nextRenderSourceId = 1;
+
+function getRenderSourceId(source: RenderSource): number {
+  let id = renderSourceIds.get(source);
+  if (!id) {
+    id = nextRenderSourceId++;
+    renderSourceIds.set(source, id);
+  }
+  return id;
+}
+
+function buildGeometryCacheKey(input: RenderInput): string {
+  const srcId = getRenderSourceId(input.source);
+  const g = input.edit.geometry;
+  return [
+    srcId,
+    `${input.sourceWidth}x${input.sourceHeight}`,
+    input.maxDimension ?? 0,
+    `${g.crop.x.toFixed(5)},${g.crop.y.toFixed(5)},${g.crop.w.toFixed(5)},${g.crop.h.toFixed(5)}`,
+    g.rotation90,
+    g.straighten.toFixed(3),
+    g.flipH ? 1 : 0,
+    g.flipV ? 1 : 0,
+  ].join('|');
+}
+
 function hashSeedString(seed: string): number {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) {
@@ -509,12 +537,21 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
   private readonly uniforms: UniformLocations;
 
   private cachedLut: CachedLutState | null = null;
+  private cachedStage1Canvas: SurfaceCanvas | null = null;
+  private cachedStage1Width = 0;
+  private cachedStage1Height = 0;
+  private cachedGeometryKey: string | null = null;
+  private cachedSourceTexKey: string | null = null;
+  private stageCompCanvas: SurfaceCanvas | null = null;
   private contextLost = false;
   private disposed = false;
 
   private readonly handleContextLost = (event: Event): void => {
     event.preventDefault();
     this.contextLost = true;
+    this.cachedGeometryKey = null;
+    this.cachedSourceTexKey = null;
+    this.cachedLut = null;
   };
 
   private readonly handleContextRestored = (): void => {
@@ -685,30 +722,66 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     }
   }
 
+  private acquireReusableCanvas(
+    existing: SurfaceCanvas | null,
+    width: number,
+    height: number,
+  ): SurfaceCanvas {
+    const safeW = Math.max(1, Math.round(width));
+    const safeH = Math.max(1, Math.round(height));
+    if (existing) {
+      if (existing.width !== safeW || existing.height !== safeH) {
+        existing.width = safeW;
+        existing.height = safeH;
+      } else {
+        getContext2D(existing, { willReadFrequently: true }).clearRect(0, 0, safeW, safeH);
+      }
+      return existing;
+    }
+    return this.createCanvas(safeW, safeH);
+  }
+
   private executePipeline(input: RenderInput): {
     canvas: SurfaceCanvas;
     width: number;
     height: number;
+    geometryDirty: boolean;
   } {
     this.assertReady();
 
     input.onProgress?.({ stage: 'geometry', progress: 0.1 });
 
-    // Stage 1: Geometry (crop, rotate90, straighten, flip, maxDimension)
-    const geo = renderGeometryStage(
-      input.source,
-      input.sourceWidth,
-      input.sourceHeight,
-      input.edit.geometry,
-      input.maxDimension,
-      this.createCanvas,
-    );
+    // Stage 1: Geometry (crop, rotate90, straighten, flip, maxDimension) — cached across slider ticks.
+    const geometryKey = buildGeometryCacheKey(input);
+    const geometryDirty =
+      geometryKey !== this.cachedGeometryKey || this.cachedStage1Canvas === null;
 
-    const { width, height } = geo.layout;
+    if (geometryDirty) {
+      const geo = renderGeometryStage(
+        input.source,
+        input.sourceWidth,
+        input.sourceHeight,
+        input.edit.geometry,
+        input.maxDimension,
+        (w, h) => {
+          this.cachedStage1Canvas = this.acquireReusableCanvas(this.cachedStage1Canvas, w, h);
+          return this.cachedStage1Canvas;
+        },
+      );
+      this.cachedStage1Canvas = geo.canvas;
+      this.cachedStage1Width = geo.layout.width;
+      this.cachedStage1Height = geo.layout.height;
+      this.cachedGeometryKey = geometryKey;
+      this.cachedSourceTexKey = null;
+    }
+
+    const width = this.cachedStage1Width;
+    const height = this.cachedStage1Height;
+    const stage1Canvas = this.cachedStage1Canvas!;
 
     // Fast path for Before/After comparison: geometry only, zero shader passes.
     if (input.bypassEdits) {
-      return { canvas: geo.canvas, width, height };
+      return { canvas: stage1Canvas, width, height, geometryDirty };
     }
 
     if (
@@ -735,18 +808,21 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       gl.bindVertexArray(this.vao);
     }
 
-    // Upload Stage 1 canvas as source texture (row 0 = visual top, UNPACK_FLIP_Y = 0)
+    // Bind & upload Stage 1 texture only when geometry/source changed.
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.sourceTexture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      geo.canvas as TexImageSource,
-    );
+    if (this.cachedSourceTexKey !== geometryKey) {
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        stage1Canvas as TexImageSource,
+      );
+      this.cachedSourceTexKey = geometryKey;
+    }
 
     const edit = input.edit;
     const scaleFactor = Math.max(width, height) / REFERENCE_LONG_EDGE_PX;
@@ -839,22 +915,29 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     if (hasStage5Or6(edit.effects, edit.finish)) {
       input.onProgress?.({ stage: 'overlays', progress: 0.78 });
 
-      // Reuse Stage 1 2D surface as the Stage 5–6 compositing buffer.
-      const compCtx = getContext2D(geo.canvas);
-      compCtx.clearRect(0, 0, width, height);
+      // Copy WebGL2 result to dedicated Stage 5–6 compositing surface so cached Stage 1 stays pristine.
+      this.stageCompCanvas = this.acquireReusableCanvas(this.stageCompCanvas, width, height);
+      const compCtx = getContext2D(this.stageCompCanvas);
       compCtx.drawImage(this.glCanvas as CanvasImageSource, 0, 0, width, height);
 
       input.onProgress?.({ stage: 'finish', progress: 0.88 });
-      const finished = applyStage5And6(geo.canvas, width, height, edit.effects, edit.finish, {
-        capturedAt: input.capturedAt,
-        grainSeed: input.grainSeed,
-        createCanvas: this.createCanvas,
-      });
+      const finished = applyStage5And6(
+        this.stageCompCanvas,
+        width,
+        height,
+        edit.effects,
+        edit.finish,
+        {
+          capturedAt: input.capturedAt,
+          grainSeed: input.grainSeed,
+          createCanvas: this.createCanvas,
+        },
+      );
 
-      return finished;
+      return { ...finished, geometryDirty };
     }
 
-    return { canvas: this.glCanvas, width, height };
+    return { canvas: this.glCanvas, width, height, geometryDirty };
   }
 
   async render(input: RenderInput): Promise<RenderOutput> {
@@ -862,7 +945,7 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     const result = this.executePipeline(input);
 
     const isPreview = input.mode === 'preview';
-    let passes = 1; // Stage 1 geometry 2D
+    let passes = result.geometryDirty ? 1 : 0; // Stage 1 geometry 2D (0 on cache hit)
     if (!input.bypassEdits) {
       passes += 1; // WebGL2 shader pass
       if (hasStage5Or6(input.edit.effects, input.edit.finish)) {
@@ -987,6 +1070,18 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     }
 
     this.cachedLut = null;
+    this.cachedGeometryKey = null;
+    this.cachedSourceTexKey = null;
+    if (this.cachedStage1Canvas) {
+      this.cachedStage1Canvas.width = 1;
+      this.cachedStage1Canvas.height = 1;
+      this.cachedStage1Canvas = null;
+    }
+    if (this.stageCompCanvas) {
+      this.stageCompCanvas.width = 1;
+      this.stageCompCanvas.height = 1;
+      this.stageCompCanvas = null;
+    }
     this.glCanvas.width = 1;
     this.glCanvas.height = 1;
   }

@@ -30,6 +30,7 @@ export const ACCEPT_IMAGE_ATTRIBUTE = [
 ].join(',');
 
 const MAX_PREVIEW_LONG_EDGE = 1600;
+const MAX_INTERACTIVE_PREVIEW_LONG_EDGE = 1024;
 const PREVIEW_JPEG_QUALITY = 0.9;
 
 interface DecodedImageResult {
@@ -38,6 +39,9 @@ interface DecodedImageResult {
   previewBlob: Blob;
   previewWidth: number;
   previewHeight: number;
+  interactivePreviewBlob: Blob;
+  interactivePreviewWidth: number;
+  interactivePreviewHeight: number;
 }
 
 /** Resolve a supported image MIME type from file.type or filename extension, or null if unsupported. */
@@ -107,12 +111,13 @@ async function extractCapturedAt(file: File): Promise<string | null> {
 function computePreviewDimensions(
   width: number,
   height: number,
+  maxLongEdge: number = MAX_PREVIEW_LONG_EDGE,
 ): { previewWidth: number; previewHeight: number } {
   const longEdge = Math.max(width, height);
-  if (longEdge <= MAX_PREVIEW_LONG_EDGE) {
+  if (longEdge <= maxLongEdge) {
     return { previewWidth: width, previewHeight: height };
   }
-  const scale = MAX_PREVIEW_LONG_EDGE / longEdge;
+  const scale = maxLongEdge / longEdge;
   return {
     previewWidth: Math.max(1, Math.round(width * scale)),
     previewHeight: Math.max(1, Math.round(height * scale)),
@@ -196,15 +201,36 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
       const width = bitmap.width;
       const height = bitmap.height;
       if (width > 0 && height > 0) {
-        const { previewWidth, previewHeight } = computePreviewDimensions(width, height);
+        const { previewWidth, previewHeight } = computePreviewDimensions(
+          width,
+          height,
+          MAX_PREVIEW_LONG_EDGE,
+        );
+        const {
+          previewWidth: interactivePreviewWidth,
+          previewHeight: interactivePreviewHeight,
+        } = computePreviewDimensions(width, height, MAX_INTERACTIVE_PREVIEW_LONG_EDGE);
         const generated = await renderPreviewBlob(bitmap, previewWidth, previewHeight);
         if (generated) {
+          const sameAsFull =
+            interactivePreviewWidth === previewWidth &&
+            interactivePreviewHeight === previewHeight;
+          const interactiveGenerated = sameAsFull
+            ? generated
+            : ((await renderPreviewBlob(
+                bitmap,
+                interactivePreviewWidth,
+                interactivePreviewHeight,
+              )) ?? generated);
           return {
             width,
             height,
             previewBlob: generated,
             previewWidth,
             previewHeight,
+            interactivePreviewBlob: interactiveGenerated,
+            interactivePreviewWidth: sameAsFull ? previewWidth : interactivePreviewWidth,
+            interactivePreviewHeight: sameAsFull ? previewHeight : interactivePreviewHeight,
           };
         }
         return {
@@ -213,6 +239,9 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
           previewBlob: file,
           previewWidth: width,
           previewHeight: height,
+          interactivePreviewBlob: file,
+          interactivePreviewWidth: width,
+          interactivePreviewHeight: height,
         };
       }
     } catch {
@@ -230,15 +259,36 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
       throw new Error('Decoded image has invalid dimensions.');
     }
 
-    const { previewWidth, previewHeight } = computePreviewDimensions(width, height);
+    const { previewWidth, previewHeight } = computePreviewDimensions(
+      width,
+      height,
+      MAX_PREVIEW_LONG_EDGE,
+    );
+    const {
+      previewWidth: interactivePreviewWidth,
+      previewHeight: interactivePreviewHeight,
+    } = computePreviewDimensions(width, height, MAX_INTERACTIVE_PREVIEW_LONG_EDGE);
     const generated = await renderPreviewBlob(image, previewWidth, previewHeight);
     if (generated) {
+      const sameAsFull =
+        interactivePreviewWidth === previewWidth &&
+        interactivePreviewHeight === previewHeight;
+      const interactiveGenerated = sameAsFull
+        ? generated
+        : ((await renderPreviewBlob(
+            image,
+            interactivePreviewWidth,
+            interactivePreviewHeight,
+          )) ?? generated);
       return {
         width,
         height,
         previewBlob: generated,
         previewWidth,
         previewHeight,
+        interactivePreviewBlob: interactiveGenerated,
+        interactivePreviewWidth: sameAsFull ? previewWidth : interactivePreviewWidth,
+        interactivePreviewHeight: sameAsFull ? previewHeight : interactivePreviewHeight,
       };
     }
 
@@ -248,6 +298,9 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
       previewBlob: file,
       previewWidth: width,
       previewHeight: height,
+      interactivePreviewBlob: file,
+      interactivePreviewWidth: width,
+      interactivePreviewHeight: height,
     };
   } finally {
     cleanup();
@@ -291,6 +344,9 @@ export async function importPhotoFiles(files: FileList | File[]): Promise<VelumP
         previewBlob: decoded.previewBlob,
         previewWidth: decoded.previewWidth,
         previewHeight: decoded.previewHeight,
+        interactivePreviewBlob: decoded.interactivePreviewBlob,
+        interactivePreviewWidth: decoded.interactivePreviewWidth,
+        interactivePreviewHeight: decoded.interactivePreviewHeight,
         capturedAt,
         createdAt: timestamp,
         updatedAt: timestamp,

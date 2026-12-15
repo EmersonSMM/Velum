@@ -277,10 +277,14 @@ export interface VelumPhotoRecord {
   height: number;
   /** Immutable original binary imported by the user. */
   originalBlob: Blob;
-  /** Downscaled working preview binary (<= 1600px long edge) for 60fps interaction. */
+  /** Downscaled working preview binary (<= 1600px long edge) for high-quality preview. */
   previewBlob: Blob;
   previewWidth: number;
   previewHeight: number;
+  /** Optional smaller working proxy (<= 1024px long edge) for 60fps interactive dragging. */
+  interactivePreviewBlob?: Blob;
+  interactivePreviewWidth?: number;
+  interactivePreviewHeight?: number;
   /** ISO-8601 capture timestamp from EXIF DateTimeOriginal, or null if absent. */
   capturedAt: string | null;
   /** ISO-8601 timestamp when imported into Velum. */
