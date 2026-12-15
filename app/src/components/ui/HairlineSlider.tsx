@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { memo, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 export interface HairlineSliderProps {
   label: string;
@@ -29,7 +29,7 @@ function defaultFormat(value: number, isBipolar: boolean, step: number): string 
   return fixed;
 }
 
-export function HairlineSlider({
+export const HairlineSlider = memo(function HairlineSlider({
   label,
   value,
   min,
@@ -47,6 +47,8 @@ export function HairlineSlider({
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const lastTapRef = useRef<number>(0);
+  const [dragValue, setDragValue] = useState<number | null>(null);
+  const dragValueRef = useRef<number | null>(null);
   const [focusVisible, setFocusVisible] = useState(false);
 
   const isBipolar = min < 0 && max > 0;
@@ -54,7 +56,8 @@ export function HairlineSlider({
   const resolvedShowCenterTick = showCenterTick ?? isBipolar;
 
   const span = max - min;
-  const clampedValue = clamp(value, min, max);
+  const effectiveValue = dragValue ?? value;
+  const clampedValue = clamp(effectiveValue, min, max);
   const ratio = span > 0 ? (clampedValue - min) / span : 0;
   const zeroRatio = span > 0 ? clamp((0 - min) / span, 0, 1) : 0;
   const anchorRatio = span > 0 ? clamp((resolvedDefault - min) / span, 0, 1) : 0;
@@ -68,22 +71,35 @@ export function HairlineSlider({
     if (disabled) {
       return;
     }
+    dragValueRef.current = null;
+    setDragValue(null);
     onChange(resolvedDefault);
     onCommit?.(resolvedDefault);
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLInputElement>) => {
-    onCommit?.(clampedValue);
     // Double-tap detection for touch devices (pointerType === 'touch')
     if (event.pointerType === 'touch') {
       const now = Date.now();
       if (now - lastTapRef.current < 320) {
         resetToDefault();
         lastTapRef.current = 0;
-      } else {
-        lastTapRef.current = now;
+        return;
       }
+      lastTapRef.current = now;
     }
+
+    const finalVal = dragValueRef.current ?? clampedValue;
+    dragValueRef.current = null;
+    setDragValue(null);
+    onCommit?.(finalVal);
+  };
+
+  const handlePointerCancel = () => {
+    const finalVal = dragValueRef.current ?? clampedValue;
+    dragValueRef.current = null;
+    setDragValue(null);
+    onCommit?.(finalVal);
   };
 
   const handleKeyUp = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -97,7 +113,10 @@ export function HairlineSlider({
       event.key === 'PageUp' ||
       event.key === 'PageDown'
     ) {
-      onCommit?.(clampedValue);
+      const finalVal = dragValueRef.current ?? clampedValue;
+      dragValueRef.current = null;
+      setDragValue(null);
+      onCommit?.(finalVal);
     }
   };
 
@@ -188,9 +207,18 @@ export function HairlineSlider({
           aria-valuemax={max}
           aria-valuenow={clampedValue}
           aria-valuetext={displayValue}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onPointerDown={() => {
+            dragValueRef.current = clampedValue;
+          }}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            dragValueRef.current = next;
+            setDragValue(next);
+            onChange(next);
+          }}
           onDoubleClick={resetToDefault}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
           onKeyUp={handleKeyUp}
           onFocus={(e) => {
             try {
@@ -205,4 +233,4 @@ export function HairlineSlider({
       </div>
     </div>
   );
-}
+});

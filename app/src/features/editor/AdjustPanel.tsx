@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import {
   Button,
   HairlineSlider,
@@ -145,7 +145,7 @@ function ToolIcon({ id }: { id: AdjustToolId }) {
   }
 }
 
-export function AdjustPanel({
+export const AdjustPanel = memo(function AdjustPanel({
   photo,
   edit,
   modifiedTools,
@@ -534,4 +534,4 @@ export function AdjustPanel({
       </div>
     </>
   );
-}
+});

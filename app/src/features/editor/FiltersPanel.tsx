@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, HairlineSlider } from '../../components/ui';
 import { triggerBlobDownload } from '../../core/export/exportService';
 import {
@@ -55,7 +55,7 @@ export interface FiltersPanelProps {
 
 const THUMB_MAX_DIM = 112;
 
-export function FiltersPanel({
+export const FiltersPanel = memo(function FiltersPanel({
   photo,
   edit,
   customLuts,
@@ -700,7 +700,7 @@ export function FiltersPanel({
       </div>
     </div>
   );
-}
+});
 
 interface FilterTileProps {
   label: string;

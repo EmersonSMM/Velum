@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import {
   Button,
   HairlineSlider,
@@ -132,7 +132,7 @@ function VisualOverlayTile({ label, thumbUrl, active, onSelect }: VisualOverlayT
   );
 }
 
-export function EffectsPanel({
+export const EffectsPanel = memo(function EffectsPanel({
   edit,
   modifiedTools,
   onChange,
@@ -632,4 +632,4 @@ export function EffectsPanel({
       </div>
     </>
   );
-}
+});

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { BeforeAfterControl } from '../../components/ui';
-import { preloadEditTextures } from '../../core/overlays/textureLoader';
+import { getCachedTextureAsset, preloadEditTextures } from '../../core/overlays/textureLoader';
 import { perfMonitor } from '../../core/perf/perfMonitor';
 import { createPipelineRenderer, renderToCanvas } from '../../core/pipeline/createRenderer';
 import type { ImagePipelineRenderer, LutPayload, RenderSource } from '../../core/pipeline/types';
@@ -13,6 +13,11 @@ export interface EditorCanvasProps {
   lut: LutPayload | null;
   showingOriginal: boolean;
   onShowingOriginalChange: (showingOriginal: boolean) => void;
+}
+
+export interface EditorCanvasHandle {
+  renderInteractive: (nextEdit: VelumEditDocument, nextLut: LutPayload | null) => void;
+  renderFull: (nextEdit: VelumEditDocument, nextLut: LutPayload | null) => void;
 }
 
 interface DecodedPreview {
@@ -138,13 +143,11 @@ async function decodePreviewBlob(blob: Blob): Promise<DecodedPreview> {
   }
 }
 
-export function EditorCanvas({
-  photo,
-  edit,
-  lut,
-  showingOriginal,
-  onShowingOriginalChange,
-}: EditorCanvasProps) {
+export const EditorCanvas = memo(
+  forwardRef<EditorCanvasHandle, EditorCanvasProps>(function EditorCanvas(
+    { photo, edit, lut, showingOriginal, onShowingOriginalChange },
+    ref,
+  ) {
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -154,8 +157,6 @@ export function EditorCanvas({
   const interactiveScaleRef = useRef<number>(0.72);
   const pendingQualityRef = useRef<'interactive' | 'full'>('full');
   const refineTimerRef = useRef<number | null>(null);
-  const lastEditTickRef = useRef<number>(0);
-  const prevPhotoKeyRef = useRef<string>('');
   const [decodedReady, setDecodedReady] = useState(0);
   const [texturesReady, setTexturesReady] = useState(0);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -177,6 +178,143 @@ export function EditorCanvas({
   const rafIdRef = useRef<number | null>(null);
   const renderingRef = useRef(false);
   const dirtyRef = useRef(false);
+
+  const flushRender = useCallback(async () => {
+    if (renderingRef.current) {
+      dirtyRef.current = true;
+      return;
+    }
+
+    const canvas = canvasRef.current;
+    const renderer = rendererRef.current;
+    const decoded = decodedRef.current;
+    if (!canvas || !renderer || !decoded) {
+      return;
+    }
+
+    renderingRef.current = true;
+    try {
+      do {
+        dirtyRef.current = false;
+        const params = latestRenderParamsRef.current;
+        if (decoded.photoId !== params.photoId) {
+          break;
+        }
+
+        const quality = pendingQualityRef.current;
+        const targetLongEdge = displayTargetLongEdgeRef.current;
+        const isInteractive = quality === 'interactive';
+        const proxy = isInteractive ? decoded.interactive : decoded.full;
+        const maxDim = isInteractive
+          ? Math.max(480, Math.round(targetLongEdge * interactiveScaleRef.current))
+          : targetLongEdge;
+
+        const output = await renderToCanvas(
+          renderer,
+          {
+            source: proxy.source,
+            sourceWidth: proxy.width,
+            sourceHeight: proxy.height,
+            edit: params.edit,
+            mode: 'preview',
+            quality,
+            maxDimension: maxDim,
+            lut: params.lut,
+            capturedAt: params.capturedAt,
+            grainSeed: params.photoId,
+            bypassEdits: params.showingOriginal,
+          },
+          canvas,
+        );
+
+        // Adaptive interactive scaling: back off if >12ms budget exceeded, gently restore when <6ms.
+        if (isInteractive) {
+          if (output.durationMs > 12) {
+            interactiveScaleRef.current = Math.max(0.5, interactiveScaleRef.current - 0.1);
+          } else if (output.durationMs < 6) {
+            interactiveScaleRef.current = Math.min(0.85, interactiveScaleRef.current + 0.05);
+          }
+        }
+        setRenderError(null);
+      } while (dirtyRef.current);
+    } catch (error) {
+      setRenderError(error instanceof Error ? error.message : 'Render error');
+    } finally {
+      renderingRef.current = false;
+    }
+  }, []);
+
+  const scheduleRafRender = useCallback(() => {
+    dirtyRef.current = true;
+    if (rafIdRef.current !== null) {
+      return;
+    }
+    rafIdRef.current = requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      void flushRender();
+    });
+  }, [flushRender]);
+
+  // Expose imperative render bus so slider drags update GPU uniforms cleanly without React re-renders.
+  useImperativeHandle(
+    ref,
+    () => {
+      const preloadUncachedOverlays = (nextEdit: VelumEditDocument) => {
+        const leakId = nextEdit.effects.lightLeak.id;
+        const needLeak =
+          leakId !== null &&
+          nextEdit.effects.lightLeak.intensity > 0 &&
+          !getCachedTextureAsset(leakId);
+        const texId = nextEdit.effects.texture.id;
+        const needTex =
+          texId !== null &&
+          nextEdit.effects.texture.intensity > 0 &&
+          !getCachedTextureAsset(texId);
+        if (needLeak || needTex) {
+          void preloadEditTextures(nextEdit).then(() => {
+            scheduleRafRender();
+          });
+        }
+      };
+
+      return {
+        renderInteractive: (nextEdit, nextLut) => {
+          preloadUncachedOverlays(nextEdit);
+          latestRenderParamsRef.current = {
+            ...latestRenderParamsRef.current,
+            edit: nextEdit,
+            lut: nextLut,
+          };
+          pendingQualityRef.current = 'interactive';
+          scheduleRafRender();
+
+          if (refineTimerRef.current !== null) {
+            window.clearTimeout(refineTimerRef.current);
+          }
+          refineTimerRef.current = window.setTimeout(() => {
+            refineTimerRef.current = null;
+            pendingQualityRef.current = 'full';
+            scheduleRafRender();
+          }, INTERACTIVE_REFINE_DELAY_MS);
+        },
+        renderFull: (nextEdit, nextLut) => {
+          preloadUncachedOverlays(nextEdit);
+          if (refineTimerRef.current !== null) {
+            window.clearTimeout(refineTimerRef.current);
+            refineTimerRef.current = null;
+          }
+          latestRenderParamsRef.current = {
+            ...latestRenderParamsRef.current,
+            edit: nextEdit,
+            lut: nextLut,
+          };
+          pendingQualityRef.current = 'full';
+          scheduleRafRender();
+        },
+      };
+    },
+    [scheduleRafRender],
+  );
 
   // Track viewport size * capped DPR (max 2) so preview never renders unseen pixels.
   useEffect(() => {
@@ -210,13 +348,7 @@ export function EditorCanvas({
     const renderer = createPipelineRenderer(canvas);
     renderer.setOnContextRestored?.(() => {
       pendingQualityRef.current = 'full';
-      dirtyRef.current = true;
-      if (rafIdRef.current === null) {
-        rafIdRef.current = requestAnimationFrame(() => {
-          rafIdRef.current = null;
-          void flushRender();
-        });
-      }
+      scheduleRafRender();
     });
     rendererRef.current = renderer;
     return () => {
@@ -232,7 +364,7 @@ export function EditorCanvas({
       renderer.dispose();
       rendererRef.current = null;
     };
-  }, []);
+  }, [scheduleRafRender]);
 
   // Preload active high-res raster textures and trigger re-render as soon as loaded.
   const lightLeakId = edit.effects.lightLeak.id;
@@ -314,114 +446,15 @@ export function EditorCanvas({
     };
   }, [photo.id, photo.previewBlob, photo.interactivePreviewBlob]);
 
-  const flushRender = useCallback(async () => {
-    if (renderingRef.current) {
-      dirtyRef.current = true;
-      return;
-    }
-
-    const canvas = canvasRef.current;
-    const renderer = rendererRef.current;
-    const decoded = decodedRef.current;
-    if (!canvas || !renderer || !decoded) {
-      return;
-    }
-
-    renderingRef.current = true;
-    try {
-      do {
-        dirtyRef.current = false;
-        const params = latestRenderParamsRef.current;
-        if (decoded.photoId !== params.photoId) {
-          break;
-        }
-
-        const quality = pendingQualityRef.current;
-        const targetLongEdge = displayTargetLongEdgeRef.current;
-        const isInteractive = quality === 'interactive';
-        const proxy = isInteractive ? decoded.interactive : decoded.full;
-        const maxDim = isInteractive
-          ? Math.max(480, Math.round(targetLongEdge * interactiveScaleRef.current))
-          : targetLongEdge;
-
-        const output = await renderToCanvas(
-          renderer,
-          {
-            source: proxy.source,
-            sourceWidth: proxy.width,
-            sourceHeight: proxy.height,
-            edit: params.edit,
-            mode: 'preview',
-            quality,
-            maxDimension: maxDim,
-            lut: params.lut,
-            capturedAt: params.capturedAt,
-            grainSeed: params.photoId,
-            bypassEdits: params.showingOriginal,
-          },
-          canvas,
-        );
-
-        // Adaptive interactive scaling: back off if >12ms budget exceeded, gently restore when <6ms.
-        if (isInteractive) {
-          if (output.durationMs > 12) {
-            interactiveScaleRef.current = Math.max(0.5, interactiveScaleRef.current - 0.1);
-          } else if (output.durationMs < 6) {
-            interactiveScaleRef.current = Math.min(0.85, interactiveScaleRef.current + 0.05);
-          }
-        }
-        setRenderError(null);
-      } while (dirtyRef.current);
-    } catch (error) {
-      setRenderError(error instanceof Error ? error.message : 'Render error');
-    } finally {
-      renderingRef.current = false;
-    }
-  }, []);
-
-  // Schedule coalesced RAF render whenever edit/LUT/original toggle/decoded preview/textures update.
+  // Schedule coalesced full-quality RAF render whenever committed edit/LUT/original toggle/decoded preview/textures update.
   useEffect(() => {
-    const now = performance.now();
-    const photoKey = `${photo.id}|${decodedReady}|${texturesReady}|${showingOriginal ? 1 : 0}`;
-    const nonEditTrigger = prevPhotoKeyRef.current !== photoKey;
-    prevPhotoKeyRef.current = photoKey;
-
-    if (nonEditTrigger) {
-      if (refineTimerRef.current !== null) {
-        window.clearTimeout(refineTimerRef.current);
-        refineTimerRef.current = null;
-      }
-      pendingQualityRef.current = 'full';
-    } else if (now - lastEditTickRef.current < INTERACTIVE_REFINE_DELAY_MS) {
-      pendingQualityRef.current = 'interactive';
-      if (refineTimerRef.current !== null) {
-        window.clearTimeout(refineTimerRef.current);
-      }
-      refineTimerRef.current = window.setTimeout(() => {
-        refineTimerRef.current = null;
-        pendingQualityRef.current = 'full';
-        dirtyRef.current = true;
-        if (rafIdRef.current === null) {
-          rafIdRef.current = requestAnimationFrame(() => {
-            rafIdRef.current = null;
-            void flushRender();
-          });
-        }
-      }, INTERACTIVE_REFINE_DELAY_MS);
-    } else {
-      pendingQualityRef.current = 'full';
+    if (refineTimerRef.current !== null) {
+      window.clearTimeout(refineTimerRef.current);
+      refineTimerRef.current = null;
     }
-    lastEditTickRef.current = now;
-
-    dirtyRef.current = true;
-    if (rafIdRef.current !== null) {
-      return;
-    }
-    rafIdRef.current = requestAnimationFrame(() => {
-      rafIdRef.current = null;
-      void flushRender();
-    });
-  }, [photo.id, edit, lut, showingOriginal, decodedReady, texturesReady, flushRender]);
+    pendingQualityRef.current = 'full';
+    scheduleRafRender();
+  }, [photo.id, edit, lut, showingOriginal, decodedReady, texturesReady, scheduleRafRender]);
 
   // Spacebar hold for Before/After comparison on desktop.
   useEffect(() => {
@@ -481,4 +514,5 @@ export function EditorCanvas({
       </div>
     </div>
   );
-}
+  }),
+);

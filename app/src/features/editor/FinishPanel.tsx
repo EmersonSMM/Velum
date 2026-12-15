@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
 import {
   Button,
   HairlineSlider,
@@ -116,7 +116,7 @@ function FramePreviewGlyph({ id }: { id: BuiltInFrameStyleId | 'none' }) {
   }
 }
 
-export function FinishPanel({
+export const FinishPanel = memo(function FinishPanel({
   edit,
   modifiedTools,
   onChange,
@@ -125,6 +125,11 @@ export function FinishPanel({
   const { locale, t } = useI18n();
   const [mobileTool, setMobileTool] = useState<FinishToolId | null>(null);
   const [mobileSnapshot, setMobileSnapshot] = useState<VelumEditDocument | null>(null);
+  const [draftText, setDraftText] = useState<string>(edit.finish.text?.content ?? '');
+
+  useEffect(() => {
+    setDraftText(edit.finish.text?.content ?? '');
+  }, [edit.finish.text?.content]);
 
   const tools: ReadonlyArray<{ id: FinishToolId; label: string; modified: boolean }> = [
     { id: 'frame', label: t('finish.frame'), modified: modifiedTools.has('frame') },
@@ -457,11 +462,15 @@ export function FinishPanel({
 
             <input
               type="text"
-              value={textVal?.content ?? ''}
+              value={draftText}
               maxLength={80}
               placeholder={t('finish.textPlaceholder')}
-              onChange={(event) => updateText({ content: event.target.value }, false)}
-              onBlur={() => onCommit(edit)}
+              onChange={(event) => {
+                const nextContent = event.target.value;
+                setDraftText(nextContent);
+                updateText({ content: nextContent }, false);
+              }}
+              onBlur={() => updateText({ content: draftText }, true)}
               className="w-full h-9 px-3 text-xs bg-[#FFFFFF] border border-[#111111] text-[#111111] rounded-none focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-1"
             />
 
@@ -558,7 +567,11 @@ export function FinishPanel({
                 setMobileSnapshot(null);
               }}
               onConfirm={() => {
-                onCommit(edit);
+                if (mobileTool === 'text') {
+                  updateText({ content: draftText }, true);
+                } else {
+                  onCommit(edit);
+                }
                 setMobileTool(null);
                 setMobileSnapshot(null);
               }}
@@ -599,4 +612,4 @@ export function FinishPanel({
       </div>
     </>
   );
-}
+});

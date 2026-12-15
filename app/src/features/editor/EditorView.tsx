@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   HeaderBar,
@@ -30,7 +30,7 @@ import {
 } from '../../core/utils/editDiff';
 import { useI18n } from '../../i18n/I18nContext';
 import { AdjustPanel } from './AdjustPanel';
-import { EditorCanvas } from './EditorCanvas';
+import { EditorCanvas, type EditorCanvasHandle } from './EditorCanvas';
 import { EffectsPanel } from './EffectsPanel';
 import { FiltersPanel } from './FiltersPanel';
 import { FinishPanel } from './FinishPanel';
@@ -90,6 +90,11 @@ export function EditorView({
   const [edit, setEdit] = useState<VelumEditDocument>(() => cloneEdit(photo.edit));
   const editRef = useRef(edit);
   editRef.current = edit;
+  const deferredEdit = useDeferredValue(edit);
+  const canvasHandleRef = useRef<EditorCanvasHandle | null>(null);
+  const customLutsRef = useRef(customLuts);
+  customLutsRef.current = customLuts;
+  const idleSyncTimerRef = useRef<number | null>(null);
   const [showingOriginal, setShowingOriginal] = useState(false);
 
   const historyRef = useRef<HistoryStack<VelumEditDocument>>(
@@ -107,6 +112,10 @@ export function EditorView({
   onSaveEditRef.current = onSaveEdit;
 
   const flushPendingSave = useCallback(() => {
+    if (idleSyncTimerRef.current !== null) {
+      window.clearTimeout(idleSyncTimerRef.current);
+      idleSyncTimerRef.current = null;
+    }
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -121,6 +130,7 @@ export function EditorView({
   // Re-initialize edit state & history when opening a different photo.
   useEffect(() => {
     const initial = cloneEdit(photo.edit);
+    editRef.current = initial;
     setEdit(initial);
     setShowingOriginal(false);
     historyRef.current.reset(initial);
@@ -159,17 +169,35 @@ export function EditorView({
 
   const handleChange = useCallback(
     (nextEdit: VelumEditDocument) => {
-      setEdit(nextEdit);
-      schedulePersist(nextEdit);
+      editRef.current = nextEdit;
+      const lut = resolveFilterLut(nextEdit.filter.id, customLutsRef.current);
+      canvasHandleRef.current?.renderInteractive(nextEdit, lut);
+
+      if (idleSyncTimerRef.current !== null) {
+        window.clearTimeout(idleSyncTimerRef.current);
+      }
+      idleSyncTimerRef.current = window.setTimeout(() => {
+        idleSyncTimerRef.current = null;
+        const latest = cloneEdit(editRef.current);
+        setEdit(latest);
+        schedulePersist(latest);
+      }, 200);
     },
     [schedulePersist],
   );
 
   const handleCommit = useCallback(
     (nextEdit: VelumEditDocument) => {
+      if (idleSyncTimerRef.current !== null) {
+        window.clearTimeout(idleSyncTimerRef.current);
+        idleSyncTimerRef.current = null;
+      }
       const t0 = performance.now();
       const cloned = cloneEdit(nextEdit);
+      editRef.current = cloned;
       setEdit(cloned);
+      const lut = resolveFilterLut(cloned.filter.id, customLutsRef.current);
+      canvasHandleRef.current?.renderFull(cloned, lut);
       historyRef.current.push(cloned);
       syncHistoryMeta();
       schedulePersist(cloned);
@@ -178,6 +206,11 @@ export function EditorView({
       });
     },
     [schedulePersist, syncHistoryMeta],
+  );
+
+  const handleApplyPreset = useCallback(
+    (preset: VelumPresetRecord) => handleCommit(preset.edit),
+    [handleCommit],
   );
 
   // Register ?debug=1 benchmark hooks on window when enabled.
@@ -233,8 +266,8 @@ export function EditorView({
 
   const handleExportCurrent = useCallback(() => {
     flushPendingSave();
-    onExportPhoto({ ...photo, edit: cloneEdit(edit) });
-  }, [flushPendingSave, onExportPhoto, photo, edit]);
+    onExportPhoto({ ...photo, edit: cloneEdit(editRef.current) });
+  }, [flushPendingSave, onExportPhoto, photo]);
 
   // Keyboard Undo / Redo shortcuts (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Cmd/Ctrl+Y).
   useEffect(() => {
@@ -259,7 +292,7 @@ export function EditorView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleUndo, handleRedo]);
 
-  const modified = useMemo(() => getModifiedKeys(edit), [edit]);
+  const modified = useMemo(() => getModifiedKeys(deferredEdit), [deferredEdit]);
   const modifiedSet = useMemo<ReadonlySet<ModifiedToolKey>>(
     () => new Set(modified.tools),
     [modified.tools],
@@ -272,12 +305,15 @@ export function EditorView({
     [edit.filter.id, customLuts],
   );
 
-  const tabs: ReadonlyArray<TabBoxItem<EditorTab>> = [
-    { id: 'filters', label: t('tab.filters'), modified: modifiedTabSet.has('filters') },
-    { id: 'adjust', label: t('tab.adjust'), modified: modifiedTabSet.has('adjust') },
-    { id: 'effects', label: t('tab.effects'), modified: modifiedTabSet.has('effects') },
-    { id: 'finish', label: t('tab.finish'), modified: modifiedTabSet.has('finish') },
-  ];
+  const tabs: ReadonlyArray<TabBoxItem<EditorTab>> = useMemo(
+    () => [
+      { id: 'filters', label: t('tab.filters'), modified: modifiedTabSet.has('filters') },
+      { id: 'adjust', label: t('tab.adjust'), modified: modifiedTabSet.has('adjust') },
+      { id: 'effects', label: t('tab.effects'), modified: modifiedTabSet.has('effects') },
+      { id: 'finish', label: t('tab.finish'), modified: modifiedTabSet.has('finish') },
+    ],
+    [t, modifiedTabSet],
+  );
 
   const renderPanelContent = () => {
     switch (activeTab) {
@@ -295,7 +331,7 @@ export function EditorView({
             onImportCubeFile={onImportCubeFile}
             onImportRecipeFile={onImportRecipeFile}
             onSavePreset={onSavePreset}
-            onApplyPreset={(preset) => handleCommit(preset.edit)}
+            onApplyPreset={handleApplyPreset}
             onDuplicatePreset={onDuplicatePreset}
             onDeletePreset={onDeletePreset}
             onDeleteCustomLut={onDeleteCustomLut}
@@ -424,6 +460,7 @@ export function EditorView({
       {/* Studio Body */}
       <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[1fr_340px]">
         <EditorCanvas
+          ref={canvasHandleRef}
           photo={photo}
           edit={edit}
           lut={activeLut}
