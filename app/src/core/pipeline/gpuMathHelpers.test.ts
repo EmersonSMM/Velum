@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { getRasterBlendModeCode } from '../overlays/textureLoader';
 import { DEFAULT_EDIT, type VelumEditDocument } from '../types/edit';
 import {
   buildStageCacheKeys,
   downsampleLut3D,
   generateTileableGrainRgba,
 } from './gpuMathHelpers';
+import type { SurfaceCanvas } from './geometry';
+import { applyStage5And6 } from './stageFinish';
 import type { LutPayload } from './types';
 
 function makeAnalyticLut(size: number): LutPayload {
@@ -108,5 +111,72 @@ describe('gpuMathHelpers', () => {
     editD.effects.halation = { amount: 40, radius: 0.45 };
     const keysD = buildStageCacheKeys({ edit: editD }, 'geo-1');
     expect(keysD.halationKey).not.toBe(keysA.halationKey);
+  });
+
+  it('maps overlay blend modes consistently to shader mode codes', () => {
+    expect(getRasterBlendModeCode('leak-amber')).toBe(1);
+    expect(getRasterBlendModeCode('tex-cotton')).toBe(2);
+    expect(getRasterBlendModeCode('tex-archival')).toBe(3);
+    expect(getRasterBlendModeCode(null)).toBe(1);
+    expect(getRasterBlendModeCode('unknown-id')).toBe(1);
+  });
+
+  it('skips CPU Stage 5 drawing when GPU already composited lightLeak or texture overlays', () => {
+    const ops: string[] = [];
+    const mockCtx = {
+      save: () => ops.push('save'),
+      restore: () => ops.push('restore'),
+      translate: () => {},
+      rotate: () => {},
+      scale: () => {},
+      clearRect: () => {},
+      fillRect: () => ops.push('fillRect'),
+      createRadialGradient: () => {
+        ops.push('radialGrad');
+        return { addColorStop: () => {} };
+      },
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      beginPath: () => {},
+      arc: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      quadraticCurveTo: () => {},
+      closePath: () => {},
+      fill: () => ops.push('fill'),
+      stroke: () => ops.push('stroke'),
+      drawImage: () => ops.push('drawImage'),
+      globalCompositeOperation: 'source-over',
+      globalAlpha: 1,
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      lineWidth: 1,
+    };
+
+    const makeMockSurface = (w: number, h: number): SurfaceCanvas =>
+      ({
+        width: w,
+        height: h,
+        getContext: () => mockCtx,
+      }) as unknown as SurfaceCanvas;
+
+    const edit = cloneEdit();
+    edit.effects.lightLeak = { id: 'leak-crimson', intensity: 60, rotation90: 0 };
+    edit.effects.texture = { id: 'tex-dust-heavy', intensity: 50, rotation90: 0 };
+
+    const surfaceA = makeMockSurface(64, 64);
+    applyStage5And6(surfaceA, 64, 64, edit.effects, edit.finish, {
+      createCanvas: makeMockSurface,
+      skipLightLeak: true,
+      skipTexture: true,
+    });
+    expect(ops.length).toBe(0);
+
+    const surfaceB = makeMockSurface(64, 64);
+    applyStage5And6(surfaceB, 64, 64, edit.effects, edit.finish, {
+      createCanvas: makeMockSurface,
+      skipLightLeak: false,
+      skipTexture: false,
+    });
+    expect(ops.length).toBeGreaterThan(0);
   });
 });

@@ -113,6 +113,8 @@ export interface ImagePipelineRenderer {
   render(input: RenderInput): Promise<RenderOutput>;
   /** Execute the pipeline and encode the output canvas to a JPEG or PNG Blob. */
   renderToBlob(input: RenderInput, options: ExportOptions): Promise<RenderBlobOutput>;
+  /** Optional listener invoked when a lost WebGL context is restored and re-initialized. */
+  setOnContextRestored?(cb: (() => void) | null): void;
   /** Free GPU textures, shaders, framebuffers, and intermediate buffers. */
   dispose(): void;
 }

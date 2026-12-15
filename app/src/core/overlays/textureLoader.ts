@@ -155,6 +155,13 @@ export function getTextureBlendMode(id: string | null | undefined): GlobalCompos
   return getRasterTextureSpec(id)?.blendMode ?? 'screen';
 }
 
+export function getRasterBlendModeCode(id: string | null | undefined): 1 | 2 | 3 {
+  const mode = getRasterTextureSpec(id)?.blendMode;
+  if (mode === 'overlay') return 2;
+  if (mode === 'soft-light') return 3;
+  return 1;
+}
+
 export function getCachedTextureAsset(id: string | null | undefined): CanvasImageSource | null {
   if (!id) return null;
   return assetCache.get(id) ?? null;
@@ -245,7 +252,7 @@ export async function preloadEditTextures(edit: VelumEditDocument): Promise<void
   }
 }
 
-function getSourceDimensions(source: CanvasImageSource): { width: number; height: number } {
+export function getSourceDimensions(source: CanvasImageSource): { width: number; height: number } {
   if ('naturalWidth' in source && typeof source.naturalWidth === 'number') {
     return {
       width: source.naturalWidth || source.width,

@@ -208,8 +208,19 @@ export function EditorCanvas({
       return;
     }
     const renderer = createPipelineRenderer(canvas);
+    renderer.setOnContextRestored?.(() => {
+      pendingQualityRef.current = 'full';
+      dirtyRef.current = true;
+      if (rafIdRef.current === null) {
+        rafIdRef.current = requestAnimationFrame(() => {
+          rafIdRef.current = null;
+          void flushRender();
+        });
+      }
+    });
     rendererRef.current = renderer;
     return () => {
+      renderer.setOnContextRestored?.(null);
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
         rafIdRef.current = null;

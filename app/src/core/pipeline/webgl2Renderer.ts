@@ -1,15 +1,21 @@
 import { packLutTo2DAtlas, type Lut2DAtlas } from '../lut/cubeParser';
+import {
+  getCachedTextureAsset,
+  getRasterBlendModeCode,
+  getSourceDimensions,
+} from '../overlays/textureLoader';
 import { perfMonitor } from '../perf/perfMonitor';
 import type { ExportOptions, GrainSize, RgbShift, VelumEditDocument } from '../types/edit';
 import {
   createDefaultCanvas,
   encodeCanvasToBlob,
   getContext2D,
+  normalizeRotation90,
   renderGeometryStage,
   type CanvasFactory,
   type SurfaceCanvas,
 } from './geometry';
-import { applyStage5And6, hasStage5Or6 } from './stageFinish';
+import { applyStage5And6, hasStage6Finish } from './stageFinish';
 import {
   buildStageCacheKeys,
   downsampleLut3D,
@@ -144,6 +150,8 @@ uniform sampler2D uLutAtlasTex;
 uniform sampler2D uGrainTex;
 uniform sampler2D uOpticalTex;
 uniform sampler2D uHalationTex;
+uniform sampler2D uLightLeakTex;
+uniform sampler2D uTextureOverlayTex;
 
 uniform vec2 uResolution;
 uniform float uScaleFactor;
@@ -183,7 +191,70 @@ uniform float uGrainTexelBase;
 uniform int uGrainColor;
 uniform float uGrainSeed;
 
+// Stage 5: GPU raster overlays (Light Leaks & Analog Textures)
+uniform int uHasLightLeak;
+uniform float uLightLeakAlpha;
+uniform int uLightLeakRot90;
+uniform vec2 uLightLeakSrcSize;
+uniform int uLightLeakBlend;
+
+uniform int uHasTextureOverlay;
+uniform float uTextureOverlayAlpha;
+uniform int uTextureOverlayRot90;
+uniform vec2 uTextureOverlaySrcSize;
+uniform int uTextureOverlayBlend;
+
 const vec3 LUMA_WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
+
+vec2 computeRotatedCoverUv(vec2 uv, vec2 targetSize, vec2 srcSize, int rot90) {
+  vec2 rotUv = uv;
+  vec2 rotTarget = targetSize;
+  if (rot90 == 90) {
+    rotUv = vec2(uv.y, 1.0 - uv.x);
+    rotTarget = targetSize.yx;
+  } else if (rot90 == 180) {
+    rotUv = vec2(1.0 - uv.x, 1.0 - uv.y);
+  } else if (rot90 == 270) {
+    rotUv = vec2(1.0 - uv.y, uv.x);
+    rotTarget = targetSize.yx;
+  }
+
+  float scale = max(rotTarget.x / max(srcSize.x, 1.0), rotTarget.y / max(srcSize.y, 1.0));
+  vec2 drawnSize = srcSize * scale;
+  vec2 srcUv = (rotUv - 0.5) * (rotTarget / max(drawnSize, vec2(1.0))) + 0.5;
+  return clamp(srcUv, vec2(0.0), vec2(1.0));
+}
+
+float softLightCh(float cb, float cs) {
+  if (cs <= 0.5) {
+    return cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb);
+  }
+  float d = (cb <= 0.25) ? (((16.0 * cb - 12.0) * cb + 4.0) * cb) : sqrt(cb);
+  return cb + (2.0 * cs - 1.0) * (d - cb);
+}
+
+float overlayCh(float cb, float cs) {
+  return (cb < 0.5) ? (2.0 * cb * cs) : (1.0 - 2.0 * (1.0 - cb) * (1.0 - cs));
+}
+
+vec3 blendRasterColor(vec3 cb, vec3 cs, int modeCode) {
+  if (modeCode == 2) {
+    return vec3(
+      overlayCh(cb.r, cs.r),
+      overlayCh(cb.g, cs.g),
+      overlayCh(cb.b, cs.b)
+    );
+  }
+  if (modeCode == 3) {
+    return vec3(
+      softLightCh(cb.r, cs.r),
+      softLightCh(cb.g, cs.g),
+      softLightCh(cb.b, cs.b)
+    );
+  }
+  // modeCode == 1: screen
+  return 1.0 - (1.0 - cb) * (1.0 - cs);
+}
 
 vec3 sampleLutAtlas(vec3 color) {
   vec3 span = max(uLutDomainMax - uLutDomainMin, vec3(1e-5));
@@ -361,6 +432,28 @@ void main() {
     }
   }
 
+  // Stage 5: Light leak & analog texture overlays composited directly on GPU
+  if (uHasLightLeak == 1 && uLightLeakAlpha > 0.0001) {
+    vec2 leakUv = computeRotatedCoverUv(vUv, uResolution, uLightLeakSrcSize, uLightLeakRot90);
+    vec4 leakSample = texture(uLightLeakTex, leakUv);
+    float effAlpha = clamp(uLightLeakAlpha, 0.0, 1.0) * leakSample.a;
+    vec3 blended = blendRasterColor(color, leakSample.rgb, uLightLeakBlend);
+    color = clamp(mix(color, blended, effAlpha), 0.0, 1.0);
+  }
+
+  if (uHasTextureOverlay == 1 && uTextureOverlayAlpha > 0.0001) {
+    vec2 texUv = computeRotatedCoverUv(
+      vUv,
+      uResolution,
+      uTextureOverlaySrcSize,
+      uTextureOverlayRot90
+    );
+    vec4 texSample = texture(uTextureOverlayTex, texUv);
+    float effAlpha = clamp(uTextureOverlayAlpha, 0.0, 1.0) * texSample.a;
+    vec3 blended = blendRasterColor(color, texSample.rgb, uTextureOverlayBlend);
+    color = clamp(mix(color, blended, effAlpha), 0.0, 1.0);
+  }
+
   fragColor = vec4(clamp(color, 0.0, 1.0), sampled.a);
 }
 `;
@@ -400,6 +493,25 @@ interface UniformLocations {
   uGrainTexelBase: WebGLUniformLocation | null;
   uGrainColor: WebGLUniformLocation | null;
   uGrainSeed: WebGLUniformLocation | null;
+  uLightLeakTex: WebGLUniformLocation | null;
+  uHasLightLeak: WebGLUniformLocation | null;
+  uLightLeakAlpha: WebGLUniformLocation | null;
+  uLightLeakRot90: WebGLUniformLocation | null;
+  uLightLeakSrcSize: WebGLUniformLocation | null;
+  uLightLeakBlend: WebGLUniformLocation | null;
+  uTextureOverlayTex: WebGLUniformLocation | null;
+  uHasTextureOverlay: WebGLUniformLocation | null;
+  uTextureOverlayAlpha: WebGLUniformLocation | null;
+  uTextureOverlayRot90: WebGLUniformLocation | null;
+  uTextureOverlaySrcSize: WebGLUniformLocation | null;
+  uTextureOverlayBlend: WebGLUniformLocation | null;
+}
+
+interface CachedOverlayState {
+  id: string;
+  assetRef: CanvasImageSource;
+  width: number;
+  height: number;
 }
 
 interface BlurUniformLocations {
@@ -564,22 +676,26 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
   private readonly createCanvas: CanvasFactory;
   private readonly glCanvas: SurfaceCanvas;
   private readonly gl: WebGL2RenderingContext;
-  private readonly program: WebGLProgram;
-  private readonly blurProgram: WebGLProgram;
-  private readonly halationProgram: WebGLProgram;
-  private readonly vao: WebGLVertexArrayObject | null;
-  private readonly sourceTexture: WebGLTexture;
-  private readonly lutTexture: WebGLTexture;
-  private readonly grainTexture: WebGLTexture;
-  private readonly blurTargetA: FboTarget;
-  private readonly blurTargetB: FboTarget;
-  private readonly halationTargetA: FboTarget;
-  private readonly halationTargetB: FboTarget;
-  private readonly uniforms: UniformLocations;
-  private readonly blurUniforms: BlurUniformLocations;
-  private readonly halationUniforms: HalationUniformLocations;
+  private program!: WebGLProgram;
+  private blurProgram!: WebGLProgram;
+  private halationProgram!: WebGLProgram;
+  private vao: WebGLVertexArrayObject | null = null;
+  private sourceTexture!: WebGLTexture;
+  private lutTexture!: WebGLTexture;
+  private grainTexture!: WebGLTexture;
+  private lightLeakTexture!: WebGLTexture;
+  private surfaceOverlayTexture!: WebGLTexture;
+  private blurTargetA!: FboTarget;
+  private blurTargetB!: FboTarget;
+  private halationTargetA!: FboTarget;
+  private halationTargetB!: FboTarget;
+  private uniforms!: UniformLocations;
+  private blurUniforms!: BlurUniformLocations;
+  private halationUniforms!: HalationUniformLocations;
 
   private cachedLut: CachedLutState | null = null;
+  private cachedLightLeak: CachedOverlayState | null = null;
+  private cachedSurfaceOverlay: CachedOverlayState | null = null;
   private cachedStage1Canvas: SurfaceCanvas | null = null;
   private cachedStage1Width = 0;
   private cachedStage1Height = 0;
@@ -588,6 +704,7 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
   private cachedBlurKey: string | null = null;
   private cachedHalationKey: string | null = null;
   private stageCompCanvas: SurfaceCanvas | null = null;
+  private onContextRestoredCallback: (() => void) | null = null;
   private contextLost = false;
   private disposed = false;
 
@@ -599,10 +716,25 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     this.cachedBlurKey = null;
     this.cachedHalationKey = null;
     this.cachedLut = null;
+    this.cachedLightLeak = null;
+    this.cachedSurfaceOverlay = null;
   };
 
   private readonly handleContextRestored = (): void => {
     this.contextLost = false;
+    this.cachedGeometryKey = null;
+    this.cachedSourceTexKey = null;
+    this.cachedBlurKey = null;
+    this.cachedHalationKey = null;
+    this.cachedLut = null;
+    this.cachedLightLeak = null;
+    this.cachedSurfaceOverlay = null;
+    try {
+      this.initGpuResources();
+      this.onContextRestoredCallback?.();
+    } catch {
+      this.contextLost = true;
+    }
   };
 
   constructor(outputCanvas?: SurfaceCanvas, createCanvas: CanvasFactory = createDefaultCanvas) {
@@ -640,6 +772,14 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       supportsOffscreenCanvas: typeof OffscreenCanvas !== 'undefined',
     };
 
+    this.initGpuResources();
+  }
+
+  setOnContextRestored(cb: (() => void) | null): void {
+    this.onContextRestoredCallback = cb;
+  }
+
+  private initGpuResources(): void {
     this.program = linkProgram(this.gl, VERTEX_SHADER_SOURCE, FRAGMENT_SHADER_SOURCE);
     this.blurProgram = linkProgram(this.gl, FBO_VERTEX_SHADER_SOURCE, BLUR_FRAGMENT_SHADER_SOURCE);
     this.halationProgram = linkProgram(
@@ -652,16 +792,22 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     const srcTex = this.gl.createTexture();
     const lutTex = this.gl.createTexture();
     const grainTex = this.gl.createTexture();
-    if (!srcTex || !lutTex || !grainTex) {
+    const leakTex = this.gl.createTexture();
+    const overlayTex = this.gl.createTexture();
+    if (!srcTex || !lutTex || !grainTex || !leakTex || !overlayTex) {
       this.dispose();
       throw new PipelineRenderError('UNKNOWN', 'Failed to allocate WebGL2 textures.');
     }
     this.sourceTexture = srcTex;
     this.lutTexture = lutTex;
     this.grainTexture = grainTex;
+    this.lightLeakTexture = leakTex;
+    this.surfaceOverlayTexture = overlayTex;
 
     this.configureTexture(this.sourceTexture);
     this.configureTexture(this.lutTexture);
+    this.configureTexture(this.lightLeakTexture);
+    this.configureTexture(this.surfaceOverlayTexture);
 
     // Precompute 256x256 tileable Gaussian film grain tile once (1 fetch/pixel in main shader).
     this.gl.bindTexture(this.gl.TEXTURE_2D, this.grainTexture);
@@ -683,19 +829,22 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       generateTileableGrainRgba(256),
     );
 
-    // Seed 1x1 neutral LUT texture so sampler2D binding is always complete.
-    this.gl.bindTexture(this.gl.TEXTURE_2D, this.lutTexture);
-    this.gl.texImage2D(
-      this.gl.TEXTURE_2D,
-      0,
-      this.gl.RGBA,
-      1,
-      1,
-      0,
-      this.gl.RGBA,
-      this.gl.UNSIGNED_BYTE,
-      new Uint8Array([0, 0, 0, 255]),
-    );
+    // Seed 1x1 neutral placeholder textures so every sampler2D binding is complete.
+    const emptyPixel = new Uint8Array([0, 0, 0, 255]);
+    for (const tex of [this.lutTexture, this.lightLeakTexture, this.surfaceOverlayTexture]) {
+      this.gl.bindTexture(this.gl.TEXTURE_2D, tex);
+      this.gl.texImage2D(
+        this.gl.TEXTURE_2D,
+        0,
+        this.gl.RGBA,
+        1,
+        1,
+        0,
+        this.gl.RGBA,
+        this.gl.UNSIGNED_BYTE,
+        emptyPixel,
+      );
+    }
 
     this.blurTargetA = this.createFboTarget();
     this.blurTargetB = this.createFboTarget();
@@ -737,6 +886,18 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       uGrainTexelBase: this.gl.getUniformLocation(this.program, 'uGrainTexelBase'),
       uGrainColor: this.gl.getUniformLocation(this.program, 'uGrainColor'),
       uGrainSeed: this.gl.getUniformLocation(this.program, 'uGrainSeed'),
+      uLightLeakTex: this.gl.getUniformLocation(this.program, 'uLightLeakTex'),
+      uHasLightLeak: this.gl.getUniformLocation(this.program, 'uHasLightLeak'),
+      uLightLeakAlpha: this.gl.getUniformLocation(this.program, 'uLightLeakAlpha'),
+      uLightLeakRot90: this.gl.getUniformLocation(this.program, 'uLightLeakRot90'),
+      uLightLeakSrcSize: this.gl.getUniformLocation(this.program, 'uLightLeakSrcSize'),
+      uLightLeakBlend: this.gl.getUniformLocation(this.program, 'uLightLeakBlend'),
+      uTextureOverlayTex: this.gl.getUniformLocation(this.program, 'uTextureOverlayTex'),
+      uHasTextureOverlay: this.gl.getUniformLocation(this.program, 'uHasTextureOverlay'),
+      uTextureOverlayAlpha: this.gl.getUniformLocation(this.program, 'uTextureOverlayAlpha'),
+      uTextureOverlayRot90: this.gl.getUniformLocation(this.program, 'uTextureOverlayRot90'),
+      uTextureOverlaySrcSize: this.gl.getUniformLocation(this.program, 'uTextureOverlaySrcSize'),
+      uTextureOverlayBlend: this.gl.getUniformLocation(this.program, 'uTextureOverlayBlend'),
     };
 
     this.blurUniforms = {
@@ -863,6 +1024,36 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     return atlas;
   }
 
+  private ensureOverlayTextureUploaded(
+    unitIndex: number,
+    glTexture: WebGLTexture,
+    id: string,
+    asset: CanvasImageSource,
+    cache: CachedOverlayState | null,
+  ): CachedOverlayState {
+    if (cache && cache.id === id && cache.assetRef === asset) {
+      this.gl.activeTexture(this.gl.TEXTURE0 + unitIndex);
+      this.gl.bindTexture(this.gl.TEXTURE_2D, glTexture);
+      return cache;
+    }
+
+    const { width, height } = getSourceDimensions(asset);
+    this.gl.activeTexture(this.gl.TEXTURE0 + unitIndex);
+    this.gl.bindTexture(this.gl.TEXTURE_2D, glTexture);
+    this.gl.pixelStorei(this.gl.UNPACK_ALIGNMENT, 4);
+    this.gl.pixelStorei(this.gl.UNPACK_FLIP_Y_WEBGL, 0);
+    this.gl.texImage2D(
+      this.gl.TEXTURE_2D,
+      0,
+      this.gl.RGBA,
+      this.gl.RGBA,
+      this.gl.UNSIGNED_BYTE,
+      asset as TexImageSource,
+    );
+
+    return { id, assetRef: asset, width, height };
+  }
+
   private assertReady(): void {
     if (this.disposed) {
       throw new PipelineRenderError('UNKNOWN', 'Renderer has been disposed.');
@@ -980,6 +1171,9 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     geometryDirty: boolean;
     blurPasses: number;
     halationPasses: number;
+    usedCpuStage5Or6: boolean;
+    needCpuLightLeak: boolean;
+    needCpuTexture: boolean;
   } {
     this.assertReady();
 
@@ -1025,16 +1219,21 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
         geometryDirty,
         blurPasses: 0,
         halationPasses: 0,
+        usedCpuStage5Or6: false,
+        needCpuLightLeak: false,
+        needCpuTexture: false,
       };
     }
 
-    if (
-      width > this.capabilities.maxTextureSize ||
-      height > this.capabilities.maxTextureSize
-    ) {
+    const effectiveMaxTex =
+      input.mode === 'preview'
+        ? Math.min(this.capabilities.maxTextureSize, 4096)
+        : this.capabilities.maxTextureSize;
+
+    if (width > effectiveMaxTex || height > effectiveMaxTex) {
       throw new PipelineRenderError(
         'TEXTURE_LIMIT_EXCEEDED',
-        `Image dimensions (${width}x${height}) exceed WebGL2 MAX_TEXTURE_SIZE (${this.capabilities.maxTextureSize}).`,
+        `Image dimensions (${width}x${height}) exceed WebGL2 MAX_TEXTURE_SIZE (${effectiveMaxTex}).`,
       );
     }
 
@@ -1190,6 +1389,76 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     gl.uniform1i(this.uniforms.uGrainColor, fx.grain.color ? 1 : 0);
     gl.uniform1f(this.uniforms.uGrainSeed, hashSeedString(input.grainSeed ?? 'velum'));
 
+    // Stage 5: Composite cached WebP light leak & analog texture directly on GPU
+    const leakId = fx.lightLeak.id;
+    const leakActive = leakId !== null && fx.lightLeak.intensity > 0;
+    const leakAsset = leakActive ? getCachedTextureAsset(leakId) : null;
+    const lightLeakInGpu = Boolean(leakActive && leakAsset);
+
+    gl.uniform1i(this.uniforms.uLightLeakTex, 5);
+    if (lightLeakInGpu && leakId && leakAsset) {
+      this.cachedLightLeak = this.ensureOverlayTextureUploaded(
+        5,
+        this.lightLeakTexture,
+        leakId,
+        leakAsset,
+        this.cachedLightLeak,
+      );
+      gl.uniform1i(this.uniforms.uHasLightLeak, 1);
+      gl.uniform1f(this.uniforms.uLightLeakAlpha, Math.max(0, Math.min(1, fx.lightLeak.intensity / 100)));
+      gl.uniform1i(this.uniforms.uLightLeakRot90, normalizeRotation90(fx.lightLeak.rotation90));
+      gl.uniform2f(
+        this.uniforms.uLightLeakSrcSize,
+        this.cachedLightLeak.width,
+        this.cachedLightLeak.height,
+      );
+      gl.uniform1i(this.uniforms.uLightLeakBlend, getRasterBlendModeCode(leakId));
+    } else {
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D, this.lightLeakTexture);
+      gl.uniform1i(this.uniforms.uHasLightLeak, 0);
+      gl.uniform1f(this.uniforms.uLightLeakAlpha, 0);
+      gl.uniform1i(this.uniforms.uLightLeakRot90, 0);
+      gl.uniform2f(this.uniforms.uLightLeakSrcSize, 1, 1);
+      gl.uniform1i(this.uniforms.uLightLeakBlend, 1);
+    }
+
+    const texId = fx.texture.id;
+    const texActive = texId !== null && fx.texture.intensity > 0;
+    const texAsset = texActive ? getCachedTextureAsset(texId) : null;
+    const textureInGpu = Boolean(texActive && texAsset);
+
+    gl.uniform1i(this.uniforms.uTextureOverlayTex, 6);
+    if (textureInGpu && texId && texAsset) {
+      this.cachedSurfaceOverlay = this.ensureOverlayTextureUploaded(
+        6,
+        this.surfaceOverlayTexture,
+        texId,
+        texAsset,
+        this.cachedSurfaceOverlay,
+      );
+      gl.uniform1i(this.uniforms.uHasTextureOverlay, 1);
+      gl.uniform1f(
+        this.uniforms.uTextureOverlayAlpha,
+        Math.max(0, Math.min(1, fx.texture.intensity / 100)),
+      );
+      gl.uniform1i(this.uniforms.uTextureOverlayRot90, normalizeRotation90(fx.texture.rotation90));
+      gl.uniform2f(
+        this.uniforms.uTextureOverlaySrcSize,
+        this.cachedSurfaceOverlay.width,
+        this.cachedSurfaceOverlay.height,
+      );
+      gl.uniform1i(this.uniforms.uTextureOverlayBlend, getRasterBlendModeCode(texId));
+    } else {
+      gl.activeTexture(gl.TEXTURE6);
+      gl.bindTexture(gl.TEXTURE_2D, this.surfaceOverlayTexture);
+      gl.uniform1i(this.uniforms.uHasTextureOverlay, 0);
+      gl.uniform1f(this.uniforms.uTextureOverlayAlpha, 0);
+      gl.uniform1i(this.uniforms.uTextureOverlayRot90, 0);
+      gl.uniform2f(this.uniforms.uTextureOverlaySrcSize, 1, 1);
+      gl.uniform1i(this.uniforms.uTextureOverlayBlend, 1);
+    }
+
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.flush();
 
@@ -1198,8 +1467,13 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       throw new PipelineRenderError('CONTEXT_LOST', 'WebGL2 context lost during draw.');
     }
 
-    // Stages 5–6: Overlays, date stamp, editorial frame, free text
-    if (hasStage5Or6(edit.effects, edit.finish)) {
+    // Remaining Stage 5 fallback (uncached texture) + Stage 6 (date stamp, frame, free text)
+    const needCpuLightLeak = leakActive && !lightLeakInGpu;
+    const needCpuTexture = texActive && !textureInGpu;
+    const needCpuStage6 = hasStage6Finish(edit.finish);
+    const usedCpuStage5Or6 = needCpuLightLeak || needCpuTexture || needCpuStage6;
+
+    if (usedCpuStage5Or6) {
       input.onProgress?.({ stage: 'overlays', progress: 0.78 });
 
       // Copy WebGL2 result to dedicated Stage 5–6 compositing surface so cached Stage 1 stays pristine.
@@ -1218,13 +1492,33 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
           capturedAt: input.capturedAt,
           grainSeed: input.grainSeed,
           createCanvas: this.createCanvas,
+          skipLightLeak: lightLeakInGpu,
+          skipTexture: textureInGpu,
         },
       );
 
-      return { ...finished, geometryDirty, blurPasses, halationPasses };
+      return {
+        ...finished,
+        geometryDirty,
+        blurPasses,
+        halationPasses,
+        usedCpuStage5Or6,
+        needCpuLightLeak,
+        needCpuTexture,
+      };
     }
 
-    return { canvas: this.glCanvas, width, height, geometryDirty, blurPasses, halationPasses };
+    return {
+      canvas: this.glCanvas,
+      width,
+      height,
+      geometryDirty,
+      blurPasses,
+      halationPasses,
+      usedCpuStage5Or6: false,
+      needCpuLightLeak: false,
+      needCpuTexture: false,
+    };
   }
 
   async render(input: RenderInput): Promise<RenderOutput> {
@@ -1235,10 +1529,10 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     let passes = result.geometryDirty ? 1 : 0; // Stage 1 geometry 2D (0 on cache hit)
     if (!input.bypassEdits) {
       passes += 1 + result.blurPasses + result.halationPasses;
-      if (hasStage5Or6(input.edit.effects, input.edit.finish)) {
+      if (result.usedCpuStage5Or6) {
         passes += 1; // GL -> 2D compositing copy
-        if (input.edit.effects.lightLeak.id && input.edit.effects.lightLeak.intensity > 0) passes += 1;
-        if (input.edit.effects.texture.id && input.edit.effects.texture.intensity > 0) passes += 1;
+        if (result.needCpuLightLeak) passes += 1;
+        if (result.needCpuTexture) passes += 1;
         if (input.edit.finish.frame.id) passes += 1;
       }
     }
@@ -1249,15 +1543,21 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     const basePxBytes = result.width * result.height * 4;
     const fbCount =
       2 + // Stage 1 + glCanvas
-      (hasStage5Or6(input.edit.effects, input.edit.finish) && input.edit.finish.frame.id ? 1 : 0) +
+      (result.usedCpuStage5Or6 && input.edit.finish.frame.id ? 1 : 0) +
       (this.outputCanvas ? 1 : 0);
     const fboBytes =
       (this.blurTargetA.width * this.blurTargetA.height * 2 +
         this.halationTargetA.width * this.halationTargetA.height * 2 +
         256 * 256) *
       4;
+    const overlayBytes =
+      ((this.cachedLightLeak ? this.cachedLightLeak.width * this.cachedLightLeak.height : 0) +
+        (this.cachedSurfaceOverlay
+          ? this.cachedSurfaceOverlay.width * this.cachedSurfaceOverlay.height
+          : 0)) *
+      4;
     const lutBytes = this.cachedLut ? this.cachedLut.atlas.width * this.cachedLut.atlas.height * 4 : 0;
-    const estGpuMemMB = (basePxBytes * fbCount + fboBytes + lutBytes) / (1024 * 1024);
+    const estGpuMemMB = (basePxBytes * fbCount + fboBytes + overlayBytes + lutBytes) / (1024 * 1024);
 
     if (this.outputCanvas) {
       if (this.outputCanvas.width !== result.width || this.outputCanvas.height !== result.height) {
@@ -1356,6 +1656,8 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       this.gl.deleteTexture(this.sourceTexture);
       this.gl.deleteTexture(this.lutTexture);
       this.gl.deleteTexture(this.grainTexture);
+      this.gl.deleteTexture(this.lightLeakTexture);
+      this.gl.deleteTexture(this.surfaceOverlayTexture);
       this.deleteFboTarget(this.blurTargetA);
       this.deleteFboTarget(this.blurTargetB);
       this.deleteFboTarget(this.halationTargetA);
@@ -1369,6 +1671,9 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     }
 
     this.cachedLut = null;
+    this.cachedLightLeak = null;
+    this.cachedSurfaceOverlay = null;
+    this.onContextRestoredCallback = null;
     this.cachedGeometryKey = null;
     this.cachedSourceTexKey = null;
     this.cachedBlurKey = null;

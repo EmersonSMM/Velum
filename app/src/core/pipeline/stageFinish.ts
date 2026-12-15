@@ -18,6 +18,8 @@ export interface StageFinishOptions {
   capturedAt?: string | null;
   grainSeed?: string;
   createCanvas?: CanvasFactory;
+  skipLightLeak?: boolean;
+  skipTexture?: boolean;
 }
 
 export interface FramedSurfaceResult {
@@ -90,8 +92,9 @@ export function applyStage5Overlays(
   height: number,
   effects: EffectsEdit,
   grainSeed?: string,
+  options?: { skipLightLeak?: boolean; skipTexture?: boolean },
 ): void {
-  if (effects.lightLeak.id !== null && effects.lightLeak.intensity > 0) {
+  if (!options?.skipLightLeak && effects.lightLeak.id !== null && effects.lightLeak.intensity > 0) {
     const intensity01 = clamp(effects.lightLeak.intensity / 100, 0, 1);
     drawLightLeakOverlay(
       ctx,
@@ -103,7 +106,7 @@ export function applyStage5Overlays(
     );
   }
 
-  if (effects.texture.id !== null && effects.texture.intensity > 0) {
+  if (!options?.skipTexture && effects.texture.id !== null && effects.texture.intensity > 0) {
     const intensity01 = clamp(effects.texture.intensity / 100, 0, 1);
     drawTextureOverlay(
       ctx,
@@ -446,8 +449,13 @@ export function applyStage5And6(
   const photoCtx = getContext2D(photoCanvas);
 
   // Stage 5: Light leak & analog texture overlays inside the photo emulsion.
-  if (hasStage5Overlays(effects)) {
-    applyStage5Overlays(photoCtx, photoWidth, photoHeight, effects, options.grainSeed);
+  const needLightLeak = !options.skipLightLeak && effects.lightLeak.id !== null && effects.lightLeak.intensity > 0;
+  const needTexture = !options.skipTexture && effects.texture.id !== null && effects.texture.intensity > 0;
+  if (needLightLeak || needTexture) {
+    applyStage5Overlays(photoCtx, photoWidth, photoHeight, effects, options.grainSeed, {
+      skipLightLeak: options.skipLightLeak,
+      skipTexture: options.skipTexture,
+    });
   }
 
   // Stage 6a: Quartz date stamp inside the photo aperture.
