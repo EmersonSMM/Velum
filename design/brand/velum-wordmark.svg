@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 36" width="116" height="36" role="img" aria-label="Velum">
+  <title>Velum</title>
+  <!-- Surgical 2px neon registration square with crisp 1px #111111 border -->
+  <rect
+    x="1.5"
+    y="22.5"
+    width="3"
+    height="3"
+    fill="#D8FF1F"
+    stroke="#111111"
+    stroke-width="1"
+    shape-rendering="crispEdges"
+  />
+  <!-- Upright editorial serif wordmark -->
+  <text
+    x="11"
+    y="26"
+    fill="#111111"
+    font-family="'Instrument Serif', Georgia, 'Times New Roman', serif"
+    font-size="30"
+    font-weight="400"
+    font-style="normal"
+    letter-spacing="-0.015em"
+  >Velum</text>
+</svg>

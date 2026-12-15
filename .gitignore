@@ -1,0 +1,22 @@
+# Frontera Clean-Room (NUNCA versionar ni incluir en builds)
+/analysis-private/
+analysis-private/
+*.ipa
+*.mobileprovision
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node / Web
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+*.log
+.env
+.env.local
+.env.*.local

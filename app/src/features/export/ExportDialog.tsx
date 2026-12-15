@@ -1,0 +1,253 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, HairlineSlider, SegmentedStrip } from '../../components/ui';
+import {
+  exportBatchPhotos,
+  exportSinglePhoto,
+  triggerBlobDownload,
+} from '../../core/export/exportService';
+import { resolveFilterLut } from '../../core/filters/catalog';
+import {
+  DEFAULT_EXPORT_OPTIONS,
+  type ExportFormat,
+  type ExportOptions,
+  type ExportResolution,
+  type VelumCustomLutRecord,
+  type VelumPhotoRecord,
+} from '../../core/types/edit';
+import { useI18n } from '../../i18n/I18nContext';
+
+export interface ExportDialogProps {
+  open: boolean;
+  photos: readonly VelumPhotoRecord[];
+  customLuts: readonly VelumCustomLutRecord[];
+  onClose: () => void;
+}
+
+export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialogProps) {
+  const { t } = useI18n();
+  const [options, setOptions] = useState<ExportOptions>({ ...DEFAULT_EXPORT_OPTIONS });
+  const [exporting, setExporting] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    setErrorMessage(null);
+    setProgress(0);
+  }, [open, photos]);
+
+  const handleClose = useCallback(() => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    setExporting(false);
+    onClose();
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, handleClose]);
+
+  const handleExport = useCallback(async () => {
+    if (photos.length === 0 || exporting) {
+      return;
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setExporting(true);
+    setProgress(0.02);
+    setErrorMessage(null);
+
+    try {
+      if (photos.length === 1) {
+        const photo = photos[0];
+        const lut = resolveFilterLut(photo.edit.filter.id, customLuts);
+        const result = await exportSinglePhoto(
+          photo,
+          options,
+          lut,
+          (event) => setProgress(event.overallProgress),
+          controller.signal,
+        );
+        triggerBlobDownload(result.blob, result.filename);
+      } else {
+        const result = await exportBatchPhotos(
+          photos,
+          options,
+          (filterId) => resolveFilterLut(filterId, customLuts),
+          (event) => setProgress(event.overallProgress),
+          controller.signal,
+        );
+        triggerBlobDownload(result.blob, result.filename);
+      }
+      setProgress(1);
+      onClose();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return;
+      }
+      setErrorMessage(error instanceof Error ? error.message : t('export.error'));
+    } finally {
+      abortRef.current = null;
+      setExporting(false);
+    }
+  }, [photos, exporting, customLuts, options, onClose, t]);
+
+  if (!open || photos.length === 0) {
+    return null;
+  }
+
+  const isBatch = photos.length > 1;
+  const formatOptions: ReadonlyArray<{ value: ExportFormat; label: string }> = [
+    { value: 'image/jpeg', label: 'JPG' },
+    { value: 'image/png', label: 'PNG' },
+  ];
+  const resolutionOptions: ReadonlyArray<{ value: ExportResolution; label: string }> = [
+    { value: 'original', label: t('export.sizeOriginal') },
+    { value: 'web-2048', label: `${t('export.sizeWeb')} 2048` },
+  ];
+
+  const primaryLabel = exporting
+    ? `${t('export.processing')} ${Math.round(progress * 100)}%`
+    : isBatch
+      ? `${t('export.downloadZip')} (${photos.length})`
+      : t('export.download');
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111111]/40 p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('export.title')}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          handleClose();
+        }
+      }}
+    >
+      <div className="w-full sm:max-w-sm bg-[#FFFFFF] border border-[#111111] p-5 space-y-5 rounded-none">
+        <div className="flex items-center justify-between border-b border-[#E4E4E0] pb-3">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-sm font-medium tracking-[0.02em] text-[#111111]">
+              {t('export.title')}
+            </h2>
+            {isBatch ? (
+              <span
+                className="text-[10px] uppercase tracking-[0.06em] text-[#595959] velum-tabular"
+                style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
+              >
+                {t('export.count', { count: photos.length })}
+              </span>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label={t('editor.close')}
+            className="h-8 w-8 inline-flex items-center justify-center border border-transparent hover:border-[#111111] text-[#111111] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2"
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M2 2L12 12M12 2L2 12" stroke="#111111" strokeWidth="1.25" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <span
+              className="text-[11px] uppercase tracking-[0.06em] text-[#595959]"
+              style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
+            >
+              {t('export.format')}
+            </span>
+            <SegmentedStrip
+              ariaLabel={t('export.format')}
+              size="sm"
+              value={options.format}
+              onChange={(format) => setOptions((prev) => ({ ...prev, format }))}
+              options={formatOptions}
+            />
+          </div>
+
+          {options.format === 'image/jpeg' ? (
+            <HairlineSlider
+              label={t('export.quality')}
+              value={Math.round(options.quality * 100)}
+              min={80}
+              max={100}
+              step={1}
+              defaultValue={92}
+              formatValue={(val) => `${Math.round(val)}%`}
+              onChange={(val) => setOptions((prev) => ({ ...prev, quality: val / 100 }))}
+              disabled={exporting}
+            />
+          ) : null}
+
+          <div className="flex items-center justify-between gap-3">
+            <span
+              className="text-[11px] uppercase tracking-[0.06em] text-[#595959]"
+              style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
+            >
+              {t('export.size')}
+            </span>
+            <SegmentedStrip
+              ariaLabel={t('export.size')}
+              size="sm"
+              value={options.resolution}
+              onChange={(resolution) => setOptions((prev) => ({ ...prev, resolution }))}
+              options={resolutionOptions}
+            />
+          </div>
+        </div>
+
+        {exporting ? (
+          <div
+            className="w-full h-2.5 bg-[#FFFFFF] border border-[#111111] overflow-hidden"
+            role="progressbar"
+            aria-valuenow={Math.round(progress * 100)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full bg-[#D8FF1F] border-r border-[#111111] transition-[width] duration-100"
+              style={{ width: `${Math.max(4, Math.round(progress * 100))}%` }}
+            />
+          </div>
+        ) : null}
+
+        {errorMessage ? (
+          <p className="text-xs text-[#111111] border border-[#111111] bg-[#FAFAF8] px-3 py-2">
+            {t('export.error')}: {errorMessage}
+          </p>
+        ) : null}
+
+        <div className="flex items-center gap-2 pt-1">
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full uppercase tracking-[0.06em] text-[11px]"
+            onClick={() => void handleExport()}
+            disabled={exporting}
+          >
+            {primaryLabel}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

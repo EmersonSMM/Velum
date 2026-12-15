@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Velum icon">
+  <title>Velum</title>
+  <!-- Warm gallery paper canvas -->
+  <rect x="0" y="0" width="32" height="32" fill="#FAFAF8" />
+  <!-- Back vellum sheet (upper-right) -->
+  <rect
+    x="11"
+    y="4"
+    width="16"
+    height="19"
+    fill="#FFFFFF"
+    stroke="#111111"
+    stroke-width="1.5"
+    stroke-linejoin="miter"
+  />
+  <!-- Front vellum sheet (lower-left) -->
+  <rect
+    x="5"
+    y="9"
+    width="16"
+    height="19"
+    fill="#FFFFFF"
+    stroke="#111111"
+    stroke-width="1.5"
+    stroke-linejoin="miter"
+  />
+  <!-- Overlapping upper-right corner surgical neon accent framed in #111111 -->
+  <rect
+    x="14"
+    y="9"
+    width="7"
+    height="7"
+    fill="#D8FF1F"
+    stroke="#111111"
+    stroke-width="1.5"
+    stroke-linejoin="miter"
+  />
+</svg>

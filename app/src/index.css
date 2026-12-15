@@ -1,0 +1,89 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+
+@theme {
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-velum-canvas: #fafaf8;
+  --color-velum-surface: #ffffff;
+  --color-velum-ink: #111111;
+  --color-velum-muted: #595959;
+  --color-velum-divider: #e4e4e0;
+  --color-velum-lime: #d8ff1f;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--velum-bg-canvas);
+    color: var(--velum-ink-primary);
+    font-family: var(--velum-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* WCAG AA Keyboard Focus Ring */
+  :focus-visible {
+    outline: var(--velum-focus-width) solid var(--velum-focus-color);
+    outline-offset: var(--velum-focus-offset);
+  }
+}
+
+.velum-tabular {
+  font-family: var(--velum-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Invisible native range input stretched across 44px touch target */
+.velum-range-input {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  margin: 0;
+}
+
+.velum-range-input:focus {
+  outline: none;
+}
+
+.velum-range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.velum-range-input::-moz-range-thumb {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.velum-range-input::-webkit-slider-runnable-track {
+  background: transparent;
+  border: 0;
+}
+
+.velum-range-input::-moz-range-track {
+  background: transparent;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,41 @@
+/* Velum Design Tokens — Clean-Room Editorial System */
+
+:root {
+  /* Palette */
+  --velum-bg-canvas: #fafaf8;
+  --velum-bg-surface: #ffffff;
+  --velum-ink-primary: #111111;
+  --velum-ink-secondary: #595959;
+  --velum-border-strong: #111111;
+  --velum-border-subtle: #e4e4e0;
+  --velum-accent-lime: #d8ff1f;
+
+  /* Dark canvas overlay pill (ONLY approved dark surface overlay) */
+  --velum-overlay-bg: rgba(17, 17, 17, 0.86);
+  --velum-overlay-ink: #fafaf8;
+
+  /* Typography */
+  --velum-font-display: 'Instrument Serif', Georgia, serif;
+  --velum-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --velum-font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii — 0px strict geometry; 9999px ONLY for slider thumb, 6px dot, overlay pill */
+  --velum-radius-sharp: 0px;
+  --velum-radius-pill: 9999px;
+
+  /* Hairlines & Focus */
+  --velum-hairline: 1px;
+  --velum-focus-width: 2px;
+  --velum-focus-color: #111111;
+  --velum-focus-offset: 2px;
+
+  /* Motion */
+  --velum-duration-fast: 120ms;
+  --velum-duration-base: 180ms;
+  --velum-ease-editorial: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layering */
+  --velum-z-bar: 20;
+  --velum-z-sheet: 40;
+  --velum-z-modal: 50;
+}

@@ -1,0 +1,993 @@
+import { packLutTo2DAtlas, type Lut2DAtlas } from '../lut/cubeParser';
+import { perfMonitor } from '../perf/perfMonitor';
+import type { ExportOptions, GrainSize, RgbShift, VelumEditDocument } from '../types/edit';
+import {
+  createDefaultCanvas,
+  encodeCanvasToBlob,
+  getContext2D,
+  renderGeometryStage,
+  type CanvasFactory,
+  type SurfaceCanvas,
+} from './geometry';
+import { applyStage5And6, hasStage5Or6 } from './stageFinish';
+import {
+  REFERENCE_LONG_EDGE_PX,
+  type ImagePipelineRenderer,
+  type LutPayload,
+  type RenderBlobOutput,
+  type RenderErrorCode,
+  type RenderInput,
+  type RenderOutput,
+  type RendererCapabilities,
+} from './types';
+
+export class PipelineRenderError extends Error {
+  readonly code: RenderErrorCode;
+
+  constructor(code: RenderErrorCode, message: string) {
+    super(message);
+    this.name = 'PipelineRenderError';
+    this.code = code;
+  }
+}
+
+const VERTEX_SHADER_SOURCE = `#version 300 es
+precision highp float;
+
+out vec2 vUv;
+
+void main() {
+  vec2 pos = vec2(
+    float((gl_VertexID & 1) << 2) - 1.0,
+    float((gl_VertexID & 2) << 1) - 1.0
+  );
+  vUv = vec2(pos.x * 0.5 + 0.5, 0.5 - pos.y * 0.5);
+  gl_Position = vec4(pos, 0.0, 1.0);
+}
+`;
+
+const FRAGMENT_SHADER_SOURCE = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform sampler2D uSourceTex;
+uniform sampler2D uLutAtlasTex;
+
+uniform vec2 uResolution;
+uniform float uScaleFactor;
+uniform int uBypassEdits;
+
+// Stage 2: 3D LUT via 2D tile atlas
+uniform int uHasLut;
+uniform float uFilterIntensity;
+uniform float uLutSize;
+uniform float uLutCols;
+uniform vec2 uLutAtlasSize;
+uniform vec3 uLutDomainMin;
+uniform vec3 uLutDomainMax;
+
+// Stage 3: Tonal & color adjustments
+uniform float uExposure;
+uniform float uContrast;
+uniform float uHighlights;
+uniform float uShadows;
+uniform float uTemperature;
+uniform float uTint;
+uniform float uSaturation;
+uniform float uSharpen;
+uniform float uVignette;
+
+// Optional H3 color balance extension
+uniform int uHasColorBalance;
+uniform vec3 uCbShadows;
+uniform vec3 uCbMidtones;
+uniform vec3 uCbHighlights;
+
+// Stage 4: Optical & analog film effects
+uniform float uBlur;
+uniform float uAberration;
+uniform float uHalationAmount;
+uniform float uHalationRadius;
+uniform float uGrainAmount;
+uniform float uGrainTexelBase;
+uniform int uGrainColor;
+uniform float uGrainSeed;
+
+const vec3 LUMA_WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float gaussianNoise(vec2 coord, float seedOffset) {
+  vec2 p = coord + vec2(seedOffset * 17.31, seedOffset * 41.17);
+  float n1 = hash12(p);
+  float n2 = hash12(p + vec2(127.1, 311.7));
+  float n3 = hash12(p + vec2(269.5, 183.3));
+  return ((n1 + n2 + n3) / 3.0 - 0.5) * 2.0;
+}
+
+vec3 sampleLutAtlas(vec3 color) {
+  vec3 span = max(uLutDomainMax - uLutDomainMin, vec3(1e-5));
+  vec3 norm = clamp((color - uLutDomainMin) / span, 0.0, 1.0);
+
+  float maxSlice = uLutSize - 1.0;
+  float bScaled = norm.b * maxSlice;
+  float slice0 = floor(bScaled);
+  float slice1 = min(slice0 + 1.0, maxSlice);
+  float bFrac = bScaled - slice0;
+
+  float col0 = mod(slice0, uLutCols);
+  float row0 = floor(slice0 / uLutCols);
+  float col1 = mod(slice1, uLutCols);
+  float row1 = floor(slice1 / uLutCols);
+
+  float rPix = 0.5 + norm.r * maxSlice;
+  float gPix = 0.5 + norm.g * maxSlice;
+
+  vec2 uv0 = vec2(col0 * uLutSize + rPix, row0 * uLutSize + gPix) / uLutAtlasSize;
+  vec2 uv1 = vec2(col1 * uLutSize + rPix, row1 * uLutSize + gPix) / uLutAtlasSize;
+
+  vec3 c0 = texture(uLutAtlasTex, uv0).rgb;
+  vec3 c1 = texture(uLutAtlasTex, uv1).rgb;
+  return mix(c0, c1, bFrac);
+}
+
+vec4 sampleAberrated(vec2 uv) {
+  vec4 center = texture(uSourceTex, clamp(uv, vec2(0.0), vec2(1.0)));
+  if (uAberration <= 0.001) {
+    return center;
+  }
+
+  vec2 fromCenter = uv - vec2(0.5);
+  float dist = length(fromCenter);
+  if (dist <= 1e-5) {
+    return center;
+  }
+
+  float shiftPx = (uAberration / 100.0) * 18.0 * uScaleFactor * dist;
+  vec2 offset = (fromCenter / dist) * (shiftPx / uResolution);
+
+  float r = texture(uSourceTex, clamp(uv + offset, vec2(0.0), vec2(1.0))).r;
+  float b = texture(uSourceTex, clamp(uv - offset, vec2(0.0), vec2(1.0))).b;
+  return vec4(r, center.g, b, center.a);
+}
+
+vec4 sampleOpticalBase(vec2 uv) {
+  if (uBlur <= 0.001) {
+    return sampleAberrated(uv);
+  }
+
+  float radiusPx = (uBlur / 100.0) * 15.0 * uScaleFactor;
+  vec2 texel = radiusPx / uResolution;
+
+  // Dual-ring 17-tap optical disk kernel for lush dreamy film blur
+  vec4 acc = sampleAberrated(uv) * 0.16;
+  float innerWeight = 0.44 / 8.0;
+  float outerWeight = 0.40 / 8.0;
+
+  acc += sampleAberrated(uv + vec2( 1.0,  0.0) * texel * 0.5) * innerWeight;
+  acc += sampleAberrated(uv + vec2(-1.0,  0.0) * texel * 0.5) * innerWeight;
+  acc += sampleAberrated(uv + vec2( 0.0,  1.0) * texel * 0.5) * innerWeight;
+  acc += sampleAberrated(uv + vec2( 0.0, -1.0) * texel * 0.5) * innerWeight;
+  acc += sampleAberrated(uv + vec2( 0.7071,  0.7071) * texel * 0.5) * innerWeight;
+  acc += sampleAberrated(uv + vec2(-0.7071,  0.7071) * texel * 0.5) * innerWeight;
+  acc += sampleAberrated(uv + vec2( 0.7071, -0.7071) * texel * 0.5) * innerWeight;
+  acc += sampleAberrated(uv + vec2(-0.7071, -0.7071) * texel * 0.5) * innerWeight;
+
+  acc += sampleAberrated(uv + vec2( 1.0,  0.0) * texel) * outerWeight;
+  acc += sampleAberrated(uv + vec2(-1.0,  0.0) * texel) * outerWeight;
+  acc += sampleAberrated(uv + vec2( 0.0,  1.0) * texel) * outerWeight;
+  acc += sampleAberrated(uv + vec2( 0.0, -1.0) * texel) * outerWeight;
+  acc += sampleAberrated(uv + vec2( 0.7071,  0.7071) * texel) * outerWeight;
+  acc += sampleAberrated(uv + vec2(-0.7071,  0.7071) * texel) * outerWeight;
+  acc += sampleAberrated(uv + vec2( 0.7071, -0.7071) * texel) * outerWeight;
+  acc += sampleAberrated(uv + vec2(-0.7071, -0.7071) * texel) * outerWeight;
+  return acc;
+}
+
+vec3 applyLutAndTone(vec3 rgb) {
+  vec3 color = rgb;
+
+  // Stage 2: 3D LUT with linear intensity blend
+  if (uHasLut == 1 && uFilterIntensity > 0.0001) {
+    vec3 graded = sampleLutAtlas(color);
+    color = mix(color, graded, clamp(uFilterIntensity, 0.0, 1.0));
+  }
+
+  // Stage 3a: Exposure (-2.4..+2.4 stops)
+  if (abs(uExposure) > 0.001) {
+    float ev = (uExposure / 100.0) * 2.4;
+    color = clamp(color * pow(2.0, ev), 0.0, 1.0);
+  }
+
+  // Stage 3b: Contrast around 0.5 midpoint
+  if (abs(uContrast) > 0.001) {
+    float c = uContrast / 100.0;
+    float factor = c >= 0.0 ? (1.0 + c * 1.35) : (1.0 + c * 0.75);
+    color = clamp((color - 0.5) * factor + 0.5, 0.0, 1.0);
+  }
+
+  // Stage 3c: Highlights & Shadows luminance-masked recovery/lift
+  if (abs(uHighlights) > 0.001 || abs(uShadows) > 0.001) {
+    float lum = dot(color, LUMA_WEIGHTS);
+    float shadowMask = pow(1.0 - clamp(lum, 0.0, 1.0), 1.85);
+    float highlightMask = pow(clamp(lum, 0.0, 1.0), 1.85);
+    float delta = (uShadows / 100.0) * 0.68 * shadowMask
+                + (uHighlights / 100.0) * 0.68 * highlightMask;
+    color = clamp(color + vec3(delta), 0.0, 1.0);
+  }
+
+  // Stage 3d: Temperature & Tint
+  if (abs(uTemperature) > 0.001 || abs(uTint) > 0.001) {
+    float temp = uTemperature / 100.0;
+    float tnt = uTint / 100.0;
+    color.r += temp * 0.26 + tnt * 0.14;
+    color.g += temp * 0.03 - tnt * 0.20;
+    color.b += -temp * 0.28 + tnt * 0.14;
+    color = clamp(color, 0.0, 1.0);
+  }
+
+  // Stage 3e: Saturation (Rec.709 luminance preserve)
+  if (abs(uSaturation) > 0.001) {
+    float s = uSaturation / 100.0;
+    float sat = s >= 0.0 ? (1.0 + s * 1.25) : max(0.0, 1.0 + s);
+    float lum = dot(color, LUMA_WEIGHTS);
+    color = clamp(mix(vec3(lum), color, sat), 0.0, 1.0);
+  }
+
+  // Stage 3f: Optional H3 color balance
+  if (uHasColorBalance == 1) {
+    float lum = dot(color, LUMA_WEIGHTS);
+    float wShad = 1.0 - smoothstep(0.0, 0.55, lum);
+    float wHigh = smoothstep(0.45, 1.0, lum);
+    float wMid = clamp(1.0 - abs(lum - 0.5) * 2.0, 0.0, 1.0);
+    vec3 shift = (uCbShadows * wShad + uCbMidtones * wMid + uCbHighlights * wHigh) * 0.25;
+    color = clamp(color + shift, 0.0, 1.0);
+  }
+
+  return color;
+}
+
+vec3 computeWarmHalation(vec2 uv) {
+  float amount = clamp(uHalationAmount / 100.0, 0.0, 1.0);
+  float haloRadiusPx = (6.0 + clamp(uHalationRadius, 0.0, 1.0) * 36.0) * uScaleFactor;
+  vec2 innerStep = (haloRadiusPx * 0.45) / uResolution;
+  vec2 outerStep = haloRadiusPx / uResolution;
+
+  float evMult = abs(uExposure) > 0.001 ? pow(2.0, (uExposure / 100.0) * 2.4) : 1.0;
+
+  float bloom = 0.0;
+  float totalWeight = 0.0;
+
+  // Two concentric 8-tap rings for organic highlight scatter
+  for (int i = 0; i < 8; i++) {
+    float angle = float(i) * 0.78539816339;
+    vec2 dir = vec2(cos(angle), sin(angle));
+
+    vec3 innerRgb = texture(uSourceTex, clamp(uv + dir * innerStep, vec2(0.0), vec2(1.0))).rgb * evMult;
+    float innerLuma = dot(clamp(innerRgb, 0.0, 1.0), LUMA_WEIGHTS);
+    bloom += smoothstep(0.50, 0.92, innerLuma) * 1.35;
+    totalWeight += 1.35;
+
+    vec3 outerRgb = texture(uSourceTex, clamp(uv + dir * outerStep, vec2(0.0), vec2(1.0))).rgb * evMult;
+    float outerLuma = dot(clamp(outerRgb, 0.0, 1.0), LUMA_WEIGHTS);
+    bloom += smoothstep(0.50, 0.92, outerLuma) * 0.70;
+    totalWeight += 0.70;
+  }
+
+  float energy = (bloom / max(totalWeight, 1e-5)) * amount * 1.45;
+  return vec3(1.0, 0.24, 0.05) * energy;
+}
+
+void main() {
+  if (uBypassEdits == 1) {
+    fragColor = texture(uSourceTex, vUv);
+    return;
+  }
+
+  vec4 sampled = sampleOpticalBase(vUv);
+  vec3 color = sampled.rgb;
+
+  // Stage 3g: 5-tap Unsharp Mask sharpening scaled by resolution
+  if (uSharpen > 0.001) {
+    vec2 stepUv = (1.25 * uScaleFactor) / uResolution;
+    vec3 n = texture(uSourceTex, clamp(vUv + vec2(0.0, -stepUv.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 s = texture(uSourceTex, clamp(vUv + vec2(0.0,  stepUv.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 e = texture(uSourceTex, clamp(vUv + vec2( stepUv.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+    vec3 w = texture(uSourceTex, clamp(vUv + vec2(-stepUv.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+    vec3 blurCross = (n + s + e + w) * 0.25;
+    float strength = (uSharpen / 100.0) * 1.9;
+    color = clamp(color + (color - blurCross) * strength, 0.0, 1.0);
+  }
+
+  // Stage 2 (3D LUT) + Stage 3 (Tonal & color adjustments)
+  color = applyLutAndTone(color);
+
+  // Stage 4: Warm film halation glow around strong highlights
+  if (uHalationAmount > 0.001) {
+    vec3 glow = computeWarmHalation(vUv);
+    color = clamp(color + glow * (1.0 - color * 0.28), 0.0, 1.0);
+  }
+
+  // Stage 3h: Radial editorial vignette
+  if (abs(uVignette) > 0.001) {
+    vec2 d = (vUv - vec2(0.5)) * 2.0;
+    float r2 = dot(d, d);
+    float falloff = smoothstep(0.28, 1.85, r2);
+    float vig = uVignette / 100.0;
+    if (vig < 0.0) {
+      color *= 1.0 - (-vig) * 0.92 * falloff;
+    } else {
+      color = mix(color, vec3(1.0), vig * 0.78 * falloff);
+    }
+  }
+
+  // Stage 4: Resolution-invariant deterministic procedural film grain
+  if (uGrainAmount > 0.001) {
+    float grainPx = max(0.5, uGrainTexelBase * uScaleFactor);
+    vec2 grainCoord = floor((vUv * uResolution) / grainPx);
+    float lum = dot(color, LUMA_WEIGHTS);
+    float midWeight = 0.45 + 0.55 * (1.0 - abs(2.0 * lum - 1.0));
+    float amp = (uGrainAmount / 100.0) * 0.44 * midWeight;
+
+    float gBase = gaussianNoise(grainCoord, uGrainSeed);
+    if (uGrainColor == 1) {
+      float gR = gaussianNoise(grainCoord + vec2(37.0, 11.0), uGrainSeed + 1.13);
+      float gG = gaussianNoise(grainCoord + vec2(73.0, 29.0), uGrainSeed + 2.27);
+      float gB = gaussianNoise(grainCoord + vec2(19.0, 83.0), uGrainSeed + 3.41);
+      vec3 dyeNoise = vec3(
+        gBase * 0.7 + gR * 0.3,
+        gBase * 0.7 + gG * 0.3,
+        gBase * 0.7 + gB * 0.3
+      );
+      color = clamp(color + dyeNoise * amp, 0.0, 1.0);
+    } else {
+      color = clamp(color + vec3(gBase * amp), 0.0, 1.0);
+    }
+  }
+
+  fragColor = vec4(clamp(color, 0.0, 1.0), sampled.a);
+}
+`;
+
+interface UniformLocations {
+  uSourceTex: WebGLUniformLocation | null;
+  uLutAtlasTex: WebGLUniformLocation | null;
+  uResolution: WebGLUniformLocation | null;
+  uScaleFactor: WebGLUniformLocation | null;
+  uBypassEdits: WebGLUniformLocation | null;
+  uHasLut: WebGLUniformLocation | null;
+  uFilterIntensity: WebGLUniformLocation | null;
+  uLutSize: WebGLUniformLocation | null;
+  uLutCols: WebGLUniformLocation | null;
+  uLutAtlasSize: WebGLUniformLocation | null;
+  uLutDomainMin: WebGLUniformLocation | null;
+  uLutDomainMax: WebGLUniformLocation | null;
+  uExposure: WebGLUniformLocation | null;
+  uContrast: WebGLUniformLocation | null;
+  uHighlights: WebGLUniformLocation | null;
+  uShadows: WebGLUniformLocation | null;
+  uTemperature: WebGLUniformLocation | null;
+  uTint: WebGLUniformLocation | null;
+  uSaturation: WebGLUniformLocation | null;
+  uSharpen: WebGLUniformLocation | null;
+  uVignette: WebGLUniformLocation | null;
+  uHasColorBalance: WebGLUniformLocation | null;
+  uCbShadows: WebGLUniformLocation | null;
+  uCbMidtones: WebGLUniformLocation | null;
+  uCbHighlights: WebGLUniformLocation | null;
+  uBlur: WebGLUniformLocation | null;
+  uAberration: WebGLUniformLocation | null;
+  uHalationAmount: WebGLUniformLocation | null;
+  uHalationRadius: WebGLUniformLocation | null;
+  uGrainAmount: WebGLUniformLocation | null;
+  uGrainTexelBase: WebGLUniformLocation | null;
+  uGrainColor: WebGLUniformLocation | null;
+  uGrainSeed: WebGLUniformLocation | null;
+}
+
+interface CachedLutState {
+  id: string;
+  size: number;
+  dataRef: Float32Array;
+  atlas: Lut2DAtlas;
+}
+
+function hashSeedString(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 100.0;
+}
+
+function normalizeShift(shift?: RgbShift): [number, number, number] {
+  if (!shift) return [0, 0, 0];
+  return [shift.r / 100, shift.g / 100, shift.b / 100];
+}
+
+function hasActiveColorBalance(edit: VelumEditDocument): boolean {
+  const cb = edit.adjust.extensions?.colorBalance;
+  if (!cb) return false;
+  const check = (s?: RgbShift): boolean =>
+    Boolean(s && (Math.abs(s.r) > 0.001 || Math.abs(s.g) > 0.001 || Math.abs(s.b) > 0.001));
+  return check(cb.shadows) || check(cb.midtones) || check(cb.highlights);
+}
+
+function grainSizeToBaseTexels(size: GrainSize): number {
+  switch (size) {
+    case 'fine':
+      return 1.05;
+    case 'coarse':
+      return 3.0;
+    case 'medium':
+    default:
+      return 1.85;
+  }
+}
+
+function createGlSurface(width: number, height: number): SurfaceCanvas {
+  // Prefer HTMLCanvasElement on main thread so iOS Safari reliably composites WebGL2 via drawImage.
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+  if (typeof OffscreenCanvas !== 'undefined') {
+    return new OffscreenCanvas(width, height);
+  }
+  throw new PipelineRenderError('UNKNOWN', 'No canvas surface available for WebGL2.');
+}
+
+function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
+  const shader = gl.createShader(type);
+  if (!shader) {
+    throw new PipelineRenderError('UNKNOWN', 'Failed to allocate WebGL2 shader object.');
+  }
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(shader) ?? 'Unknown shader compile error';
+    gl.deleteShader(shader);
+    throw new PipelineRenderError('UNKNOWN', `WebGL2 shader compile failed: ${log}`);
+  }
+  return shader;
+}
+
+function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
+  const vert = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER_SOURCE);
+  const frag = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SOURCE);
+  const program = gl.createProgram();
+  if (!program) {
+    gl.deleteShader(vert);
+    gl.deleteShader(frag);
+    throw new PipelineRenderError('UNKNOWN', 'Failed to allocate WebGL2 program.');
+  }
+
+  gl.attachShader(program, vert);
+  gl.attachShader(program, frag);
+  gl.linkProgram(program);
+
+  gl.deleteShader(vert);
+  gl.deleteShader(frag);
+
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(program) ?? 'Unknown program link error';
+    gl.deleteProgram(program);
+    throw new PipelineRenderError('UNKNOWN', `WebGL2 program link failed: ${log}`);
+  }
+
+  return program;
+}
+
+/**
+ * Hardware-accelerated WebGL2 implementation of Velum's image pipeline.
+ *
+ * Uses an internal WebGL2 surface for Stages 2–4 so any caller-provided output
+ * `<canvas>` remains 2D-capable for Stages 5–6 overlays/frames and seamless
+ * fallback to `Canvas2DPipelineRenderer`.
+ */
+export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
+  readonly backend = 'webgl2' as const;
+  readonly capabilities: RendererCapabilities;
+
+  private readonly outputCanvas?: SurfaceCanvas;
+  private readonly createCanvas: CanvasFactory;
+  private readonly glCanvas: SurfaceCanvas;
+  private readonly gl: WebGL2RenderingContext;
+  private readonly program: WebGLProgram;
+  private readonly vao: WebGLVertexArrayObject | null;
+  private readonly sourceTexture: WebGLTexture;
+  private readonly lutTexture: WebGLTexture;
+  private readonly uniforms: UniformLocations;
+
+  private cachedLut: CachedLutState | null = null;
+  private contextLost = false;
+  private disposed = false;
+
+  private readonly handleContextLost = (event: Event): void => {
+    event.preventDefault();
+    this.contextLost = true;
+  };
+
+  private readonly handleContextRestored = (): void => {
+    this.contextLost = false;
+  };
+
+  constructor(outputCanvas?: SurfaceCanvas, createCanvas: CanvasFactory = createDefaultCanvas) {
+    this.outputCanvas = outputCanvas;
+    this.createCanvas = createCanvas;
+    this.glCanvas = createGlSurface(2, 2);
+
+    const context = this.glCanvas.getContext('webgl2', {
+      alpha: true,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      premultipliedAlpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    }) as WebGL2RenderingContext | null;
+
+    if (!context) {
+      throw new PipelineRenderError('UNKNOWN', 'WebGL2 context is unavailable on this device.');
+    }
+
+    this.gl = context;
+
+    if ('addEventListener' in this.glCanvas && typeof this.glCanvas.addEventListener === 'function') {
+      this.glCanvas.addEventListener('webglcontextlost', this.handleContextLost);
+      this.glCanvas.addEventListener('webglcontextrestored', this.handleContextRestored);
+    }
+
+    const maxTextureSize = Number(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE)) || 4096;
+    perfMonitor.recordWebGLContextDelta(1);
+    this.capabilities = {
+      backend: 'webgl2',
+      maxTextureSize,
+      supportsTexture3D: true,
+      supportsOffscreenCanvas: typeof OffscreenCanvas !== 'undefined',
+    };
+
+    this.program = createProgram(this.gl);
+    this.vao = this.gl.createVertexArray();
+
+    const srcTex = this.gl.createTexture();
+    const lutTex = this.gl.createTexture();
+    if (!srcTex || !lutTex) {
+      this.dispose();
+      throw new PipelineRenderError('UNKNOWN', 'Failed to allocate WebGL2 textures.');
+    }
+    this.sourceTexture = srcTex;
+    this.lutTexture = lutTex;
+
+    this.configureTexture(this.sourceTexture);
+    this.configureTexture(this.lutTexture);
+
+    // Seed 1x1 neutral LUT texture so sampler2D binding is always complete.
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.lutTexture);
+    this.gl.texImage2D(
+      this.gl.TEXTURE_2D,
+      0,
+      this.gl.RGBA,
+      1,
+      1,
+      0,
+      this.gl.RGBA,
+      this.gl.UNSIGNED_BYTE,
+      new Uint8Array([0, 0, 0, 255]),
+    );
+
+    this.uniforms = {
+      uSourceTex: this.gl.getUniformLocation(this.program, 'uSourceTex'),
+      uLutAtlasTex: this.gl.getUniformLocation(this.program, 'uLutAtlasTex'),
+      uResolution: this.gl.getUniformLocation(this.program, 'uResolution'),
+      uScaleFactor: this.gl.getUniformLocation(this.program, 'uScaleFactor'),
+      uBypassEdits: this.gl.getUniformLocation(this.program, 'uBypassEdits'),
+      uHasLut: this.gl.getUniformLocation(this.program, 'uHasLut'),
+      uFilterIntensity: this.gl.getUniformLocation(this.program, 'uFilterIntensity'),
+      uLutSize: this.gl.getUniformLocation(this.program, 'uLutSize'),
+      uLutCols: this.gl.getUniformLocation(this.program, 'uLutCols'),
+      uLutAtlasSize: this.gl.getUniformLocation(this.program, 'uLutAtlasSize'),
+      uLutDomainMin: this.gl.getUniformLocation(this.program, 'uLutDomainMin'),
+      uLutDomainMax: this.gl.getUniformLocation(this.program, 'uLutDomainMax'),
+      uExposure: this.gl.getUniformLocation(this.program, 'uExposure'),
+      uContrast: this.gl.getUniformLocation(this.program, 'uContrast'),
+      uHighlights: this.gl.getUniformLocation(this.program, 'uHighlights'),
+      uShadows: this.gl.getUniformLocation(this.program, 'uShadows'),
+      uTemperature: this.gl.getUniformLocation(this.program, 'uTemperature'),
+      uTint: this.gl.getUniformLocation(this.program, 'uTint'),
+      uSaturation: this.gl.getUniformLocation(this.program, 'uSaturation'),
+      uSharpen: this.gl.getUniformLocation(this.program, 'uSharpen'),
+      uVignette: this.gl.getUniformLocation(this.program, 'uVignette'),
+      uHasColorBalance: this.gl.getUniformLocation(this.program, 'uHasColorBalance'),
+      uCbShadows: this.gl.getUniformLocation(this.program, 'uCbShadows'),
+      uCbMidtones: this.gl.getUniformLocation(this.program, 'uCbMidtones'),
+      uCbHighlights: this.gl.getUniformLocation(this.program, 'uCbHighlights'),
+      uBlur: this.gl.getUniformLocation(this.program, 'uBlur'),
+      uAberration: this.gl.getUniformLocation(this.program, 'uAberration'),
+      uHalationAmount: this.gl.getUniformLocation(this.program, 'uHalationAmount'),
+      uHalationRadius: this.gl.getUniformLocation(this.program, 'uHalationRadius'),
+      uGrainAmount: this.gl.getUniformLocation(this.program, 'uGrainAmount'),
+      uGrainTexelBase: this.gl.getUniformLocation(this.program, 'uGrainTexelBase'),
+      uGrainColor: this.gl.getUniformLocation(this.program, 'uGrainColor'),
+      uGrainSeed: this.gl.getUniformLocation(this.program, 'uGrainSeed'),
+    };
+  }
+
+  private configureTexture(texture: WebGLTexture): void {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  }
+
+  private ensureLutUploaded(lut: LutPayload): Lut2DAtlas {
+    if (
+      this.cachedLut &&
+      this.cachedLut.id === lut.id &&
+      this.cachedLut.size === lut.size &&
+      this.cachedLut.dataRef === lut.data
+    ) {
+      return this.cachedLut.atlas;
+    }
+
+    const atlas = packLutTo2DAtlas({
+      title: lut.id,
+      size: lut.size,
+      domainMin: lut.domainMin,
+      domainMax: lut.domainMax,
+      data: lut.data,
+    });
+
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.lutTexture);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      atlas.width,
+      atlas.height,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      atlas.pixels,
+    );
+
+    this.cachedLut = {
+      id: lut.id,
+      size: lut.size,
+      dataRef: lut.data,
+      atlas,
+    };
+
+    return atlas;
+  }
+
+  private assertReady(): void {
+    if (this.disposed) {
+      throw new PipelineRenderError('UNKNOWN', 'Renderer has been disposed.');
+    }
+    if (this.contextLost || this.gl.isContextLost()) {
+      throw new PipelineRenderError('CONTEXT_LOST', 'WebGL2 rendering context was lost.');
+    }
+  }
+
+  private executePipeline(input: RenderInput): {
+    canvas: SurfaceCanvas;
+    width: number;
+    height: number;
+  } {
+    this.assertReady();
+
+    input.onProgress?.({ stage: 'geometry', progress: 0.1 });
+
+    // Stage 1: Geometry (crop, rotate90, straighten, flip, maxDimension)
+    const geo = renderGeometryStage(
+      input.source,
+      input.sourceWidth,
+      input.sourceHeight,
+      input.edit.geometry,
+      input.maxDimension,
+      this.createCanvas,
+    );
+
+    const { width, height } = geo.layout;
+
+    // Fast path for Before/After comparison: geometry only, zero shader passes.
+    if (input.bypassEdits) {
+      return { canvas: geo.canvas, width, height };
+    }
+
+    if (
+      width > this.capabilities.maxTextureSize ||
+      height > this.capabilities.maxTextureSize
+    ) {
+      throw new PipelineRenderError(
+        'TEXTURE_LIMIT_EXCEEDED',
+        `Image dimensions (${width}x${height}) exceed WebGL2 MAX_TEXTURE_SIZE (${this.capabilities.maxTextureSize}).`,
+      );
+    }
+
+    input.onProgress?.({ stage: 'lut', progress: 0.3 });
+
+    const gl = this.gl;
+    if (this.glCanvas.width !== width || this.glCanvas.height !== height) {
+      this.glCanvas.width = width;
+      this.glCanvas.height = height;
+    }
+
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(this.program);
+    if (this.vao) {
+      gl.bindVertexArray(this.vao);
+    }
+
+    // Upload Stage 1 canvas as source texture (row 0 = visual top, UNPACK_FLIP_Y = 0)
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.sourceTexture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      geo.canvas as TexImageSource,
+    );
+
+    const edit = input.edit;
+    const scaleFactor = Math.max(width, height) / REFERENCE_LONG_EDGE_PX;
+
+    gl.uniform1i(this.uniforms.uSourceTex, 0);
+    gl.uniform1i(this.uniforms.uLutAtlasTex, 1);
+    gl.uniform2f(this.uniforms.uResolution, width, height);
+    gl.uniform1f(this.uniforms.uScaleFactor, scaleFactor);
+    gl.uniform1i(this.uniforms.uBypassEdits, 0);
+
+    // Stage 2: 3D LUT
+    const lutActive =
+      input.lut !== null &&
+      input.lut !== undefined &&
+      edit.filter.id !== null &&
+      edit.filter.intensity > 0;
+
+    if (lutActive && input.lut) {
+      const atlas = this.ensureLutUploaded(input.lut);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.lutTexture);
+      gl.uniform1i(this.uniforms.uHasLut, 1);
+      gl.uniform1f(this.uniforms.uFilterIntensity, edit.filter.intensity);
+      gl.uniform1f(this.uniforms.uLutSize, atlas.size);
+      gl.uniform1f(this.uniforms.uLutCols, atlas.cols);
+      gl.uniform2f(this.uniforms.uLutAtlasSize, atlas.width, atlas.height);
+      gl.uniform3fv(this.uniforms.uLutDomainMin, atlas.domainMin);
+      gl.uniform3fv(this.uniforms.uLutDomainMax, atlas.domainMax);
+    } else {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.lutTexture);
+      gl.uniform1i(this.uniforms.uHasLut, 0);
+      gl.uniform1f(this.uniforms.uFilterIntensity, 0);
+      gl.uniform1f(this.uniforms.uLutSize, 1);
+      gl.uniform1f(this.uniforms.uLutCols, 1);
+      gl.uniform2f(this.uniforms.uLutAtlasSize, 1, 1);
+      gl.uniform3f(this.uniforms.uLutDomainMin, 0, 0, 0);
+      gl.uniform3f(this.uniforms.uLutDomainMax, 1, 1, 1);
+    }
+
+    input.onProgress?.({ stage: 'adjust', progress: 0.48 });
+
+    // Stage 3: Tonal & color adjustments
+    const adj = edit.adjust;
+    gl.uniform1f(this.uniforms.uExposure, adj.exposure);
+    gl.uniform1f(this.uniforms.uContrast, adj.contrast);
+    gl.uniform1f(this.uniforms.uHighlights, adj.highlights);
+    gl.uniform1f(this.uniforms.uShadows, adj.shadows);
+    gl.uniform1f(this.uniforms.uTemperature, adj.temperature);
+    gl.uniform1f(this.uniforms.uTint, adj.tint);
+    gl.uniform1f(this.uniforms.uSaturation, adj.saturation);
+    gl.uniform1f(this.uniforms.uSharpen, adj.sharpen);
+    gl.uniform1f(this.uniforms.uVignette, adj.vignette);
+
+    const cbActive = hasActiveColorBalance(edit);
+    gl.uniform1i(this.uniforms.uHasColorBalance, cbActive ? 1 : 0);
+    if (cbActive && adj.extensions?.colorBalance) {
+      const cb = adj.extensions.colorBalance;
+      gl.uniform3fv(this.uniforms.uCbShadows, normalizeShift(cb.shadows));
+      gl.uniform3fv(this.uniforms.uCbMidtones, normalizeShift(cb.midtones));
+      gl.uniform3fv(this.uniforms.uCbHighlights, normalizeShift(cb.highlights));
+    } else {
+      gl.uniform3f(this.uniforms.uCbShadows, 0, 0, 0);
+      gl.uniform3f(this.uniforms.uCbMidtones, 0, 0, 0);
+      gl.uniform3f(this.uniforms.uCbHighlights, 0, 0, 0);
+    }
+
+    input.onProgress?.({ stage: 'effects', progress: 0.65 });
+
+    // Stage 4: Optical & analog effects
+    const fx = edit.effects;
+    gl.uniform1f(this.uniforms.uBlur, fx.blur);
+    gl.uniform1f(this.uniforms.uAberration, fx.aberration);
+    gl.uniform1f(this.uniforms.uHalationAmount, fx.halation.amount);
+    gl.uniform1f(this.uniforms.uHalationRadius, fx.halation.radius);
+    gl.uniform1f(this.uniforms.uGrainAmount, fx.grain.amount);
+    gl.uniform1f(this.uniforms.uGrainTexelBase, grainSizeToBaseTexels(fx.grain.size));
+    gl.uniform1i(this.uniforms.uGrainColor, fx.grain.color ? 1 : 0);
+    gl.uniform1f(this.uniforms.uGrainSeed, hashSeedString(input.grainSeed ?? 'velum'));
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.flush();
+
+    if (this.gl.isContextLost()) {
+      this.contextLost = true;
+      throw new PipelineRenderError('CONTEXT_LOST', 'WebGL2 context lost during draw.');
+    }
+
+    // Stages 5–6: Overlays, date stamp, editorial frame, free text
+    if (hasStage5Or6(edit.effects, edit.finish)) {
+      input.onProgress?.({ stage: 'overlays', progress: 0.78 });
+
+      // Reuse Stage 1 2D surface as the Stage 5–6 compositing buffer.
+      const compCtx = getContext2D(geo.canvas);
+      compCtx.clearRect(0, 0, width, height);
+      compCtx.drawImage(this.glCanvas as CanvasImageSource, 0, 0, width, height);
+
+      input.onProgress?.({ stage: 'finish', progress: 0.88 });
+      const finished = applyStage5And6(geo.canvas, width, height, edit.effects, edit.finish, {
+        capturedAt: input.capturedAt,
+        grainSeed: input.grainSeed,
+        createCanvas: this.createCanvas,
+      });
+
+      return finished;
+    }
+
+    return { canvas: this.glCanvas, width, height };
+  }
+
+  async render(input: RenderInput): Promise<RenderOutput> {
+    const start = performance.now();
+    const result = this.executePipeline(input);
+
+    const isPreview = input.mode === 'preview';
+    let passes = 1; // Stage 1 geometry 2D
+    if (!input.bypassEdits) {
+      passes += 1; // WebGL2 shader pass
+      if (hasStage5Or6(input.edit.effects, input.edit.finish)) {
+        passes += 1; // GL -> 2D compositing copy
+        if (input.edit.effects.lightLeak.id && input.edit.effects.lightLeak.intensity > 0) passes += 1;
+        if (input.edit.effects.texture.id && input.edit.effects.texture.intensity > 0) passes += 1;
+        if (input.edit.finish.frame.id) passes += 1;
+      }
+    }
+    if (this.outputCanvas) {
+      passes += 1; // Final drawImage to outputCanvas
+    }
+
+    const basePxBytes = result.width * result.height * 4;
+    const fbCount =
+      2 + // Stage 1 + glCanvas
+      (hasStage5Or6(input.edit.effects, input.edit.finish) && input.edit.finish.frame.id ? 1 : 0) +
+      (this.outputCanvas ? 1 : 0);
+    const lutBytes = this.cachedLut ? this.cachedLut.atlas.width * this.cachedLut.atlas.height * 4 : 0;
+    const estGpuMemMB = (basePxBytes * fbCount + lutBytes) / (1024 * 1024);
+
+    if (this.outputCanvas) {
+      if (this.outputCanvas.width !== result.width || this.outputCanvas.height !== result.height) {
+        this.outputCanvas.width = result.width;
+        this.outputCanvas.height = result.height;
+      }
+      const outCtx = getContext2D(this.outputCanvas);
+      outCtx.clearRect(0, 0, result.width, result.height);
+      outCtx.drawImage(result.canvas as CanvasImageSource, 0, 0, result.width, result.height);
+
+      const durationMs = performance.now() - start;
+      if (isPreview) {
+        perfMonitor.recordFrame({
+          durationMs,
+          width: result.width,
+          height: result.height,
+          backend: this.backend,
+          passesPerFrame: passes,
+          estimatedGpuMemoryMB: estGpuMemMB,
+        });
+      }
+
+      return {
+        width: result.width,
+        height: result.height,
+        backend: this.backend,
+        durationMs,
+      };
+    }
+
+    let bitmap: ImageBitmap | undefined;
+    if (typeof createImageBitmap === 'function') {
+      bitmap = await createImageBitmap(result.canvas as ImageBitmapSource);
+    }
+
+    const durationMs = performance.now() - start;
+    if (isPreview) {
+      perfMonitor.recordFrame({
+        durationMs,
+        width: result.width,
+        height: result.height,
+        backend: this.backend,
+        passesPerFrame: passes,
+        estimatedGpuMemoryMB: estGpuMemMB,
+      });
+    }
+
+    return {
+      width: result.width,
+      height: result.height,
+      backend: this.backend,
+      durationMs,
+      bitmap,
+    };
+  }
+
+  async renderToBlob(input: RenderInput, options: ExportOptions): Promise<RenderBlobOutput> {
+    const start = performance.now();
+    const result = this.executePipeline(input);
+
+    input.onProgress?.({ stage: 'encode', progress: 0.94 });
+    let blob: Blob;
+    try {
+      blob = await encodeCanvasToBlob(result.canvas, options);
+    } catch (error) {
+      throw new PipelineRenderError(
+        'ENCODE_FAILED',
+        error instanceof Error ? error.message : 'Failed to encode exported image.',
+      );
+    }
+    input.onProgress?.({ stage: 'encode', progress: 1 });
+
+    return {
+      blob,
+      width: result.width,
+      height: result.height,
+      backend: this.backend,
+      durationMs: performance.now() - start,
+    };
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    perfMonitor.recordWebGLContextDelta(-1);
+
+    if (
+      'removeEventListener' in this.glCanvas &&
+      typeof this.glCanvas.removeEventListener === 'function'
+    ) {
+      this.glCanvas.removeEventListener('webglcontextlost', this.handleContextLost);
+      this.glCanvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+    }
+
+    if (!this.gl.isContextLost()) {
+      this.gl.deleteTexture(this.sourceTexture);
+      this.gl.deleteTexture(this.lutTexture);
+      this.gl.deleteProgram(this.program);
+      if (this.vao) {
+        this.gl.deleteVertexArray(this.vao);
+      }
+    }
+
+    this.cachedLut = null;
+    this.glCanvas.width = 1;
+    this.glCanvas.height = 1;
+  }
+}

@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Velum — Design System &amp; Editorial Styleguide</title>
+  <link rel="icon" type="image/svg+xml" href="../brand/velum-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-canvas: #FAFAF8;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F2F2EE;
+      --ink-primary: #111111;
+      --ink-secondary: #595959;
+      --ink-inverse: #FFFFFF;
+      --border-strong: #111111;
+      --border-subtle: #E4E4E0;
+      --accent-neon: #D8FF1F;
+      --overlay-scrim: rgba(17, 17, 17, 0.74);
+      --danger: #B91C1C;
+
+      --font-display: "Instrument Serif", Georgia, serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "DM Mono", ui-monospace, monospace;
+
+      --radius-none: 0px;
+      --radius-full: 9999px;
+      --t-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+    }
+
+    button, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+
+    /* Typography helpers */
+    .font-display { font-family: var(--font-display); font-style: normal; font-weight: 400; }
+    .font-sans { font-family: var(--font-sans); }
+    .font-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .micro {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    /* Top sticky editorial header */
+    .sg-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 52px;
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .sg-header-inner {
+      max-width: 1280px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .sg-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--ink-primary);
+    }
+
+    .sg-nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .sg-nav a {
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      transition: color var(--t-fast);
+    }
+
+    .sg-nav a:hover {
+      color: var(--ink-primary);
+    }
+
+    /* Language toggle */
+    .lang-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      border-radius: var(--radius-none);
+    }
+
+    .lang-toggle button {
+      border: 0;
+      background: transparent;
+      padding: 6px 10px;
+      min-width: 38px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: var(--ink-secondary);
+      transition: background var(--t-fast), color var(--t-fast);
+    }
+
+    .lang-toggle button + button {
+      border-left: 1px solid var(--border-strong);
+    }
+
+    .lang-toggle button[aria-pressed="true"] {
+      background: var(--accent-neon);
+      color: var(--ink-primary);
+    }
+
+    /* Main container */
+    .sg-main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 48px 24px 96px;
+    }
+
+    /* Hero */
+    .sg-hero {
+      padding-bottom: 40px;
+      border-bottom: 1px solid var(--border-strong);
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 32px;
+      align-items: end;
+    }
+
+    .sg-hero h1 {
+      margin: 12px 0 0;
+      font-family: var(--font-display);
+      font-size: clamp(40px, 5vw, 56px);
+      line-height: 1.04;
+      letter-spacing: -0.02em;
+      font-weight: 400;
+    }
+
+    .sg-hero p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .sg-meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 20px;
+    }
+
+    .sg-meta-chip {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
+    .sg-meta-chip--neon {
+      border-color: var(--border-strong);
+      background: var(--accent-neon);
+      color: var(--ink-primary);
+    }
+
+    /* Section scaffold */
+    .sg-section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .sg-section:last-of-type {
+      border-bottom: 0;
+    }
+
+    .sg-section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .sg-section-head h2 {
+      margin: 6px 0 0;
+      font-family: var(--font-display);
+      font-size: 32px;
+      line-height: 1.1;
+      letter-spacing: -0.015em;
+      font-weight: 400;
+    }
+
+    .sg-section-note {
+      color: var(--ink-secondary);
+      max-width: 440px;
+      font-size: 13px;
+      margin: 0;
+    }
+
+    /* Editorial cards */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-none);
+      padding: 24px;
+    }
+
+    .card--strong {
+      border-color: var(--border-strong);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    /* Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    /* 01. Brand Marks */
+    .brand-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 144px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+      padding: 24px;
+      position: relative;
+    }
+
+    .brand-stage--white {
+      background: var(--bg-surface);
+    }
+
+    .brand-scale-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      gap: 20px;
+      flex-wrap: wrap;
+      min-height: 144px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      padding: 24px 16px 20px;
+    }
+
+    .icon-sample {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-frame {
+      border: 1px solid var(--border-subtle);
+      line-height: 0;
+      display: inline-flex;
+    }
+
+    /* 02. Color Palette & WCAG */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .swatch {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      transition: border-color var(--t-fast);
+      text-align: left;
+      padding: 0;
+    }
+
+    .swatch:hover {
+      border-color: var(--border-strong);
+    }
+
+    .swatch-chip {
+      height: 64px;
+      width: 100%;
+      border-bottom: 1px solid var(--border-subtle);
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 8px;
+    }
+
+    .swatch-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .swatch-name {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .swatch-hex {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+
+    .swatch-desc {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    /* WCAG Table & Rules */
+    .wcag-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .wcag-rule {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .wcag-rule--forbidden {
+      border-color: var(--border-strong);
+    }
+
+    .wcag-sample {
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .wcag-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      padding: 3px 7px;
+      border: 1px solid var(--border-strong);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .wcag-badge--pass {
+      background: var(--accent-neon);
+      color: var(--ink-primary);
+    }
+
+    .wcag-badge--fail {
+      background: var(--ink-primary);
+      color: var(--ink-inverse);
+    }
+
+    /* 03. Typography & Radii */
+    .type-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 220px;
+      gap: 16px;
+      align-items: baseline;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .type-row:last-child {
+      border-bottom: 0;
+    }
+
+    .radius-exceptions {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .radius-card {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .radius-demo {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* ============================================================
+       VELUM DESIGN SYSTEM COMPONENT PRIMITIVES
+       ============================================================ */
+
+    /* Component 1: Header Bar */
+    .v-header {
+      height: 52px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .v-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .v-icon-btn {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-none);
+      transition: border-color var(--t-fast), background var(--t-fast);
+    }
+
+    .v-icon-btn:hover {
+      border-color: var(--border-strong);
+    }
+
+    .v-icon-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* Component 2: 4-Tab Rectangular Bar */
+    .v-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: 44px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      border-radius: var(--radius-none);
+    }
+
+    .v-tab {
+      position: relative;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background var(--t-fast), color var(--t-fast);
+      border-radius: var(--radius-none);
+    }
+
+    .v-tab + .v-tab {
+      border-left: 1px solid var(--border-strong);
+    }
+
+    .v-tab:hover {
+      color: var(--ink-primary);
+    }
+
+    .v-tab[aria-selected="true"] {
+      background: var(--accent-neon);
+      color: var(--ink-primary);
+    }
+
+    /* 6px modified-parameter circular dot (exception #2) */
+    .v-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      background: var(--accent-neon);
+      border: 1px solid var(--border-strong);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .v-dot--hidden {
+      opacity: 0;
+    }
+
+    /* Component 3: Hairline Slider */
+    .v-slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      user-select: none;
+    }
+
+    .v-slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .v-slider-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .v-slider-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      min-width: 36px;
+      text-align: right;
+    }
+
+    .v-slider-track-area {
+      position: relative;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .v-slider-rail {
+      position: relative;
+      width: 100%;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    .v-slider-zero {
+      position: absolute;
+      top: -4px;
+      width: 1px;
+      height: 9px;
+      background: var(--ink-secondary);
+      transform: translateX(-0.5px);
+    }
+
+    .v-slider-fill {
+      position: absolute;
+      top: 0;
+      height: 1px;
+      background: var(--ink-primary);
+    }
+
+    /* Circular thumb (exception #1: 9999px) */
+    .v-slider-thumb {
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      border-radius: var(--radius-full);
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border-strong);
+      transform: translate(-50%, -50%);
+      transition: background var(--t-fast);
+    }
+
+    .v-slider-track-area.is-dragging .v-slider-thumb,
+    .v-slider-track-area:hover .v-slider-thumb {
+      background: var(--accent-neon);
+    }
+
+    /* Component 4: Segmented 1px Strip */
+    .v-segmented {
+      display: inline-flex;
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      border-radius: var(--radius-none);
+    }
+
+    .v-seg-btn {
+      flex: 1;
+      height: 36px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      transition: background var(--t-fast), color var(--t-fast);
+      border-radius: var(--radius-none);
+    }
+
+    .v-seg-btn + .v-seg-btn {
+      border-left: 1px solid var(--border-strong);
+    }
+
+    .v-seg-btn[aria-pressed="true"] {
+      background: var(--accent-neon);
+      color: var(--ink-primary);
+    }
+
+    /* Component 5: Cancel / Confirm Sheet Bar */
+    .v-sheet-bar {
+      height: 48px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      grid-template-columns: 48px 1fr 48px;
+      align-items: center;
+      border-radius: var(--radius-none);
+    }
+
+    .v-sheet-action {
+      height: 100%;
+      border: 0;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-primary);
+      transition: background var(--t-fast);
+    }
+
+    .v-sheet-action--cancel {
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    .v-sheet-action--confirm {
+      border-left: 1px solid var(--border-subtle);
+    }
+
+    .v-sheet-action:hover {
+      background: var(--bg-canvas);
+    }
+
+    .v-sheet-action--confirm:hover {
+      background: var(--accent-neon);
+    }
+
+    .v-sheet-title {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* Component 6: Masonry Tile with Double-Outline Selection */
+    .v-masonry {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+
+    .v-tile {
+      position: relative;
+      padding: 0;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+      border-radius: var(--radius-none);
+      display: block;
+      width: 100%;
+      line-height: 0;
+      transition: border-color var(--t-fast);
+    }
+
+    .v-tile:hover {
+      border-color: var(--border-strong);
+    }
+
+    .v-tile svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Signature double-outline selection state:
+       1px #111111 inner frame + 2px canvas gap + 2px neon ring + 1px #111111 outer crisp hairline */
+    .v-tile[aria-pressed="true"] {
+      border-color: var(--border-strong);
+      box-shadow:
+        0 0 0 2px var(--bg-surface),
+        0 0 0 4px var(--accent-neon),
+        0 0 0 5px var(--border-strong);
+    }
+
+    .v-tile-check {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 20px;
+      height: 20px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity var(--t-fast), background var(--t-fast);
+    }
+
+    .v-tile:hover .v-tile-check,
+    .v-tile[aria-pressed="true"] .v-tile-check {
+      opacity: 1;
+    }
+
+    .v-tile[aria-pressed="true"] .v-tile-check {
+      background: var(--accent-neon);
+    }
+
+    .v-tile-caption {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      background: var(--overlay-scrim);
+      color: var(--ink-inverse);
+      padding: 2px 6px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      line-height: 1.3;
+    }
+
+    /* Component 7: Before / After Overlay Control */
+    .v-canvas-stage {
+      position: relative;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-canvas);
+      overflow: hidden;
+      line-height: 0;
+    }
+
+    .v-canvas-artwork {
+      width: 100%;
+      height: auto;
+      display: block;
+      transition: filter 160ms ease;
+    }
+
+    .v-canvas-artwork.is-graded {
+      filter: contrast(1.12) saturate(1.18) sepia(0.18) brightness(1.03);
+    }
+
+    /* Dark canvas overlay pill (exception #3: 9999px) */
+    .v-overlay-pill {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      height: 30px;
+      padding: 0 12px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: var(--radius-full);
+      background: var(--overlay-scrim);
+      color: var(--ink-inverse);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      user-select: none;
+    }
+
+    .v-overlay-pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      background: var(--accent-neon);
+    }
+
+    .v-overlay-pill[data-state="original"] .v-overlay-pill-dot {
+      background: var(--ink-inverse);
+    }
+
+    /* Component 8: Buttons */
+    .v-btn {
+      height: 40px;
+      padding: 0 18px;
+      border-radius: var(--radius-none);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+    }
+
+    .v-btn--sm {
+      height: 32px;
+      padding: 0 12px;
+      font-size: 12px;
+    }
+
+    .v-btn--block {
+      width: 100%;
+    }
+
+    .v-btn--primary {
+      background: var(--ink-primary);
+      color: var(--ink-inverse);
+      border: 1px solid var(--border-strong);
+    }
+
+    .v-btn--primary:hover {
+      background: #262626;
+    }
+
+    .v-btn--outline {
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-strong);
+    }
+
+    .v-btn--outline:hover {
+      background: var(--bg-canvas);
+    }
+
+    .v-btn--neon {
+      background: var(--accent-neon);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-strong);
+    }
+
+    .v-btn--neon:hover {
+      background: #CCF214;
+    }
+
+    .v-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    /* Adjustment chips inside tab demo */
+    .v-tool-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 12px 0 4px;
+    }
+
+    .v-tool-chip {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: var(--radius-none);
+    }
+
+    .v-tool-chip[aria-pressed="true"] {
+      border-color: var(--border-strong);
+      background: var(--bg-canvas);
+    }
+
+    /* Frame comparison: Mobile 390px vs Desktop */
+    .frames-layout {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .frame-shell {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-canvas);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .frame-bar {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mobile-device {
+      width: 390px;
+      max-width: 100%;
+    }
+
+    .desktop-workspace {
+      display: grid;
+      grid-template-columns: 1fr 272px;
+      min-height: 520px;
+    }
+
+    .desktop-canvas-pane {
+      background: var(--bg-canvas);
+      padding: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .desktop-rail {
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .desktop-rail-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .desktop-rail-foot {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Toast feedback */
+    .sg-toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: var(--ink-primary);
+      color: var(--ink-inverse);
+      padding: 8px 16px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--t-fast), transform var(--t-fast);
+      z-index: 60;
+    }
+
+    .sg-toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 1080px) {
+      .frames-layout {
+        grid-template-columns: 1fr;
+      }
+      .sg-hero {
+        grid-template-columns: 1fr;
+      }
+      .grid-2, .swatch-grid, .wcag-grid, .radius-exceptions, .v-masonry {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .type-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .sg-nav { display: none; }
+      .grid-2, .grid-3, .swatch-grid, .wcag-grid, .radius-exceptions, .desktop-workspace {
+        grid-template-columns: 1fr;
+      }
+      .desktop-rail {
+        border-left: 0;
+        border-top: 1px solid var(--border-subtle);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP EDITORIAL NAVIGATION HEADER -->
+  <header class="sg-header">
+    <div class="sg-header-inner">
+      <a href="#top" class="sg-brand" aria-label="Velum Design System">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 36" width="96" height="30" aria-hidden="true">
+          <rect x="1.5" y="22.5" width="3" height="3" fill="#D8FF1F" stroke="#111111" stroke-width="1" shape-rendering="crispEdges" />
+          <text x="11" y="26" fill="#111111" font-family="'Instrument Serif', Georgia, serif" font-size="30" font-weight="400" letter-spacing="-0.015em">Velum</text>
+        </svg>
+        <span class="micro" style="color: var(--ink-secondary); border-left: 1px solid var(--border-subtle); padding-left: 12px;" data-i18n="header.subtitle">Sistema de Diseño v1.0</span>
+      </a>
+
+      <nav class="sg-nav" aria-label="Styleguide sections">
+        <a href="#brand" data-i18n="nav.brand">Marca</a>
+        <a href="#color" data-i18n="nav.color">Color &amp; WCAG</a>
+        <a href="#typography" data-i18n="nav.type">Tipografía</a>
+        <a href="#components" data-i18n="nav.components">Componentes</a>
+        <a href="#frames" data-i18n="nav.frames">Móvil vs Escritorio</a>
+      </nav>
+
+      <div class="lang-toggle" role="group" aria-label="Language switcher">
+        <button type="button" data-lang="es" aria-pressed="true">ES</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="sg-main">
+
+    <!-- HERO -->
+    <section class="sg-hero">
+      <div>
+        <span class="micro" style="color: var(--ink-secondary);" data-i18n="hero.kicker">VELUM · FOTOGRAFÍA ANALÓGICA EDITORIAL</span>
+        <h1 data-i18n="hero.title">Minimalismo de galería.<br />Cero ruido visual.</h1>
+        <div class="sg-meta-strip">
+          <span class="sg-meta-chip">ADR-005</span>
+          <span class="sg-meta-chip" data-i18n="hero.chipHairline">Bordes 1px · Radio 0px</span>
+          <span class="sg-meta-chip sg-meta-chip--neon" data-i18n="hero.chipNeon">Acento neón ≤ 5% viewport</span>
+          <span class="sg-meta-chip">WCAG AA / AAA</span>
+        </div>
+      </div>
+      <div>
+        <p data-i18n="hero.desc">
+          Sistema visual diseñado desde cero para Velum: papel cálido de archivo (#FAFAF8), tinta arquitectónica (#111111), ausencia total de sombras pesadas o degradados y un acento lima quirúrgico reservado exclusivamente para estados activos.
+        </p>
+      </div>
+    </section>
+
+    <!-- 01. BRAND MARKS -->
+    <section id="brand" class="sg-section">
+      <div class="sg-section-head">
+        <div>
+          <span class="micro" style="color: var(--ink-secondary);">01 / IDENTITY</span>
+          <h2 data-i18n="brand.title">Wordmark e Ícono Originales</h2>
+        </div>
+        <p class="sg-section-note" data-i18n="brand.note">
+          Proporciones editoriales verticales en Instrument Serif con marca de registro cuadrada de 2px (#D8FF1F + borde 1px #111111) y símbolo geométrico de doble hoja de papel vellum.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <span class="micro">velum-wordmark.svg</span>
+            <span class="micro" style="color: var(--ink-secondary);" data-i18n="brand.wordmarkRule">Vertical · Sin cursiva</span>
+          </div>
+          <div class="brand-stage">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 36" width="232" height="72" role="img" aria-label="Velum wordmark">
+              <rect x="1.5" y="22.5" width="3" height="3" fill="#D8FF1F" stroke="#111111" stroke-width="1" shape-rendering="crispEdges" />
+              <text x="11" y="26" fill="#111111" font-family="'Instrument Serif', Georgia, serif" font-size="30" font-weight="400" letter-spacing="-0.015em">Velum</text>
+            </svg>
+          </div>
+          <p style="margin: 14px 0 0; font-size: 12px; color: var(--ink-secondary);" data-i18n="brand.wordmarkDesc">
+            La marca de registro neón (cuadrado interior de 2px con trazo 1px #111111) actúa como punto de calce de imprenta junto al glifo vertical.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="micro">velum-icon.svg</span>
+            <span class="micro" style="color: var(--ink-secondary);">16px · 32px · 64px · 128px</span>
+          </div>
+          <div class="brand-scale-row">
+            <div class="icon-sample">
+              <div class="icon-frame">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="16" height="16">
+                  <rect width="32" height="32" fill="#FAFAF8" />
+                  <rect x="11" y="4" width="16" height="19" fill="#FFFFFF" stroke="#111111" stroke-width="1.5" />
+                  <rect x="5" y="9" width="16" height="19" fill="#FFFFFF" stroke="#111111" stroke-width="1.5" />
+                  <rect x="14" y="9" width="7" height="7" fill="#D8FF1F" stroke="#111111" stroke-width="1.5" />
+                </svg>
+              </div>
+              <span class="micro" style="color: var(--ink-secondary);">16px</span>
+            </div>
+            <div class="icon-sample">
+              <div class="icon-frame">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+                  <rect width="32" height="32" fill="#FAFAF8" />
+                  <rect x="11" y="4" width="16" height="19" fill="#FFFFFF" stroke="#111111" stroke-width="1.5" />
+                  <rect x="5" y="9" width="16" height="19" fill="#FFFFFF" stroke="#111111" stroke-width="1.5" />
+                  <rect x="14" y="9" width="7" height="7" fill="#D8FF1F" stroke="#111111" stroke-width="1.5" />
+                </svg>
+              </div>
+              <span class="micro" style="color: var(--ink-secondary);">32px</span>
+            </div>
+            <div class="icon-sample">
+              <div class="icon-frame">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="64" height="64">
+                  <rect width="32" height="32" fill="#FAFAF8" />
+                  <rect x="11" y="4" width="16" height="19" fill="#FFFFFF" stroke="#111111" stroke-width="1.5" />
+                  <rect x="5" y="9" width="16" height="19" fill="#FFFFFF" stroke="#111111" stroke-width="1.5" />
+                  <rect x="14" y="9" width="7" height="7" fill="#D8FF1F" stroke="#111111" stroke-width="1.5" />
+                </svg>
+              </div>
+              <span class="micro" style="color: var(--ink-secondary);">64px</span>
+            </div>
+            <div class="icon-sample">
+              <div class="icon-frame">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="96" height="96">
+                  <rect width="32" height="32" fill="#FAFAF8" />
+                  <rect x="11" y="4" width="16" height="19" fill="#FFFFFF" stroke="#111111" stroke-width="1.5" />
+                  <rect x="5" y="9" width="16" height="19" fill="#FFFFFF" stroke="#111111" stroke-width="1.5" />
+                  <rect x="14" y="9" width="7" height="7" fill="#D8FF1F" stroke="#111111" stroke-width="1.5" />
+                </svg>
+              </div>
+              <span class="micro" style="color: var(--ink-secondary);">512px SVG</span>
+            </div>
+          </div>
+          <p style="margin: 14px 0 0; font-size: 12px; color: var(--ink-secondary);" data-i18n="brand.iconDesc">
+            Dos láminas rectangulares desplazadas (trazo 1.5px #111111 sobre #FAFAF8) con la esquina superior derecha de intersección en #D8FF1F (4.8% del área).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02. COLOR PALETTE & WCAG RULES -->
+    <section id="color" class="sg-section">
+      <div class="sg-section-head">
+        <div>
+          <span class="micro" style="color: var(--ink-secondary);">02 / COLOR &amp; ACCESSIBILITY</span>
+          <h2 data-i18n="color.title">Paleta de Archivo y Reglas WCAG</h2>
+        </div>
+        <p class="sg-section-note" data-i18n="color.note">
+          Haz clic en cualquier ficha para copiar el valor del token. El verde neón (#D8FF1F) nunca se usa como texto ni icono sobre blanco.
+        </p>
+      </div>
+
+      <div class="swatch-grid">
+        <button type="button" class="swatch" data-copy="#FAFAF8">
+          <div class="swatch-chip" style="background: #FAFAF8;"></div>
+          <div class="swatch-body">
+            <span class="swatch-name">bg.canvas</span>
+            <span class="swatch-hex">#FAFAF8</span>
+            <span class="swatch-desc" data-i18n="swatch.canvas">Papel cálido de galería</span>
+          </div>
+        </button>
+
+        <button type="button" class="swatch" data-copy="#FFFFFF">
+          <div class="swatch-chip" style="background: #FFFFFF;"></div>
+          <div class="swatch-body">
+            <span class="swatch-name">bg.surface</span>
+            <span class="swatch-hex">#FFFFFF</span>
+            <span class="swatch-desc" data-i18n="swatch.surface">Superficie pura de archivo</span>
+          </div>
+        </button>
+
+        <button type="button" class="swatch" data-copy="#111111">
+          <div class="swatch-chip" style="background: #111111;"></div>
+          <div class="swatch-body">
+            <span class="swatch-name">ink.primary</span>
+            <span class="swatch-hex">#111111</span>
+            <span class="swatch-desc" data-i18n="swatch.inkPrimary">Tinta principal (18.9:1 AAA)</span>
+          </div>
+        </button>
+
+        <button type="button" class="swatch" data-copy="#595959">
+          <div class="swatch-chip" style="background: #595959;"></div>
+          <div class="swatch-body">
+            <span class="swatch-name">ink.secondary</span>
+            <span class="swatch-hex">#595959</span>
+            <span class="swatch-desc" data-i18n="swatch.inkSecondary">Tinta secundaria (7.0:1 AAA)</span>
+          </div>
+        </button>
+
+        <button type="button" class="swatch" data-copy="#FFFFFF">
+          <div class="swatch-chip" style="background: #111111; color: #FFFFFF; align-items: center; justify-content: center;">
+            <span class="micro">Aa #FFFFFF</span>
+          </div>
+          <div class="swatch-body">
+            <span class="swatch-name">ink.inverse</span>
+            <span class="swatch-hex">#FFFFFF</span>
+            <span class="swatch-desc" data-i18n="swatch.inkInverse">Texto sobre negro y scrim</span>
+          </div>
+        </button>
+
+        <button type="button" class="swatch" data-copy="#111111">
+          <div class="swatch-chip" style="background: #FFFFFF; align-items: center; justify-content: center;">
+            <span style="width: 72%; height: 1px; background: #111111;"></span>
+          </div>
+          <div class="swatch-body">
+            <span class="swatch-name">border.strong</span>
+            <span class="swatch-hex">#111111 · 1px</span>
+            <span class="swatch-desc" data-i18n="swatch.borderStrong">Líneas arquitectónicas de control</span>
+          </div>
+        </button>
+
+        <button type="button" class="swatch" data-copy="#E4E4E0">
+          <div class="swatch-chip" style="background: #E4E4E0;"></div>
+          <div class="swatch-body">
+            <span class="swatch-name">border.subtle</span>
+            <span class="swatch-hex">#E4E4E0 · 1px</span>
+            <span class="swatch-desc" data-i18n="swatch.borderSubtle">Divisores estructurales</span>
+          </div>
+        </button>
+
+        <button type="button" class="swatch" data-copy="#D8FF1F">
+          <div class="swatch-chip" style="background: #D8FF1F; border-bottom: 1px solid #111111;">
+            <span class="wcag-badge" style="background: #FFFFFF; color: #111111;">≤ 5% MAX</span>
+          </div>
+          <div class="swatch-body">
+            <span class="swatch-name">accent.neon</span>
+            <span class="swatch-hex">#D8FF1F</span>
+            <span class="swatch-desc" data-i18n="swatch.neon">Solo activo / selección</span>
+          </div>
+        </button>
+
+        <button type="button" class="swatch" data-copy="rgba(17, 17, 17, 0.74)">
+          <div class="swatch-chip" style="background: repeating-conic-gradient(#E4E4E0 0% 25%, #FAFAF8 0% 50%) 50% / 14px 14px; padding: 0;">
+            <div style="width: 100%; height: 100%; background: rgba(17, 17, 17, 0.74); display: flex; align-items: center; justify-content: center; color: #FFFFFF;">
+              <span class="micro">74% SCRIM</span>
+            </div>
+          </div>
+          <div class="swatch-body">
+            <span class="swatch-name">overlay.scrim</span>
+            <span class="swatch-hex">rgba(17, 17, 17, 0.74)</span>
+            <span class="swatch-desc" data-i18n="swatch.scrim">Píldoras flotantes sobre foto</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Live WCAG AA / AAA Rules -->
+      <div class="wcag-grid">
+        <div class="wcag-rule">
+          <div class="wcag-sample" style="background: #D8FF1F; color: #111111; border: 1px solid #111111;">
+            <span data-i18n="wcag.pass1">#111111 sobre #D8FF1F + borde 1px #111111</span>
+            <span class="wcag-badge wcag-badge--pass">17.3:1 AAA</span>
+          </div>
+          <span style="font-size: 12px; color: var(--ink-secondary);" data-i18n="wcag.pass1Desc">
+            PERMITIDO y OBLIGATORIO: siempre combinar relleno neón con tinta #111111 y borde 1px solid #111111 sobre superficies claras.
+          </span>
+        </div>
+
+        <div class="wcag-rule wcag-rule--forbidden">
+          <div class="wcag-sample" style="background: #FFFFFF; color: #D8FF1F; border: 1px dashed #111111;">
+            <span data-i18n="wcag.fail1">#D8FF1F texto/icono sobre #FFFFFF</span>
+            <span class="wcag-badge wcag-badge--fail">1.14:1 FORBIDDEN</span>
+          </div>
+          <span style="font-size: 12px; color: var(--ink-secondary);" data-i18n="wcag.fail1Desc">
+            PROHIBIDO: contraste insuficiente (1.14:1). Nunca usar #D8FF1F para tipografía, iconos sueltos ni bordes sin marco #111111 sobre blanco.
+          </span>
+        </div>
+
+        <div class="wcag-rule">
+          <div class="wcag-sample" style="background: #FFFFFF; color: #595959; border: 1px solid #E4E4E0;">
+            <span data-i18n="wcag.pass2">#595959 tinta secundaria sobre #FFFFFF</span>
+            <span class="wcag-badge wcag-badge--pass">7.0:1 AAA</span>
+          </div>
+          <span style="font-size: 12px; color: var(--ink-secondary);" data-i18n="wcag.pass2Desc">
+            PERMITIDO: legibilidad AAA para etiquetas secundarias, pestañas inactivas y metadatos editoriales.
+          </span>
+        </div>
+
+        <div class="wcag-rule">
+          <div class="wcag-sample" style="background: rgba(17, 17, 17, 0.74); color: #FFFFFF;">
+            <span data-i18n="wcag.pass3">#FFFFFF sobre overlay.scrim (74%)</span>
+            <span class="wcag-badge wcag-badge--pass">≥ 10.4:1 AAA</span>
+          </div>
+          <span style="font-size: 12px; color: var(--ink-secondary);" data-i18n="wcag.pass3Desc">
+            PERMITIDO: garantiza contraste sobre fotografías luminosas u oscuras en el control Antes / Después.
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03. TYPOGRAPHY & RADII -->
+    <section id="typography" class="sg-section">
+      <div class="sg-section-head">
+        <div>
+          <span class="micro" style="color: var(--ink-secondary);">03 / TYPOGRAPHY &amp; GEOMETRY</span>
+          <h2 data-i18n="type.title">Escala Tipográfica y Radios</h2>
+        </div>
+        <p class="sg-section-note" data-i18n="type.note">
+          Tres familias con roles estrictos. Radio 0px por defecto en toda la interfaz, con exactamente tres excepciones circulares/píldora (9999px).
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="type-row">
+          <div>
+            <div class="micro">display · Instrument Serif</div>
+            <div class="font-mono" style="font-size: 11px; color: var(--ink-secondary); margin-top: 4px;">40px / 1.08 · -0.02em</div>
+          </div>
+          <div class="font-display" style="font-size: 40px; line-height: 1.08; letter-spacing: -0.02em;" data-i18n="type.sampleHero">
+            Luz de película, orden silencioso.
+          </div>
+          <div style="font-size: 12px; color: var(--ink-secondary);" data-i18n="type.useHero">Wordmark vertical y titulares de galería</div>
+        </div>
+
+        <div class="type-row">
+          <div>
+            <div class="micro">sans · Inter 500</div>
+            <div class="font-mono" style="font-size: 11px; color: var(--ink-secondary); margin-top: 4px;">14px / 1.35 · 0em</div>
+          </div>
+          <div style="font-size: 14px; font-weight: 500;" data-i18n="type.sampleSans">
+            Exposición · Contraste · Luces · Sombras · Calidez
+          </div>
+          <div style="font-size: 12px; color: var(--ink-secondary);" data-i18n="type.useSans">Etiquetas UI, herramientas y botones</div>
+        </div>
+
+        <div class="type-row">
+          <div>
+            <div class="micro">mono · DM Mono</div>
+            <div class="font-mono" style="font-size: 11px; color: var(--ink-secondary); margin-top: 4px;">12px / 1.2 · tabular-nums</div>
+          </div>
+          <div class="font-mono" style="font-size: 14px; letter-spacing: 0.02em;">
+            +0.45 EV &nbsp;·&nbsp; 5600K &nbsp;·&nbsp; 3840 × 2560 &nbsp;·&nbsp; -18
+          </div>
+          <div style="font-size: 12px; color: var(--ink-secondary);" data-i18n="type.useMono">Valores numéricos sin saltos de ancho</div>
+        </div>
+
+        <div class="type-row">
+          <div>
+            <div class="micro">micro · DM Mono 500</div>
+            <div class="font-mono" style="font-size: 11px; color: var(--ink-secondary); margin-top: 4px;">10px / 1.2 · 0.1em UPPER</div>
+          </div>
+          <div class="micro">FILTROS · AJUSTES · EFECTOS · ACABADO · ORIGINAL</div>
+          <div style="font-size: 12px; color: var(--ink-secondary);" data-i18n="type.useMicro">Micro-etiquetas en mayúsculas y HUD</div>
+        </div>
+      </div>
+
+      <!-- Radii rules -->
+      <div class="radius-exceptions">
+        <div class="radius-card">
+          <div class="radius-demo">
+            <div style="width: 72px; height: 28px; border: 1px solid #111111; background: #FFFFFF;"></div>
+          </div>
+          <span class="micro">0px · DEFAULT</span>
+          <span style="font-size: 12px; color: var(--ink-secondary);" data-i18n="radii.default">Pestañas, botones, tarjetas, chips, hojas y tiras.</span>
+        </div>
+
+        <div class="radius-card">
+          <div class="radius-demo">
+            <div style="position: relative; width: 72px; height: 1px; background: #111111;">
+              <div style="position: absolute; left: 60%; top: 50%; width: 14px; height: 14px; border-radius: 9999px; background: #D8FF1F; border: 1.5px solid #111111; transform: translate(-50%, -50%);"></div>
+            </div>
+          </div>
+          <span class="micro">9999px · EXCEPCIÓN 1</span>
+          <span style="font-size: 12px; color: var(--ink-secondary);" data-i18n="radii.ex1">Tirador circular (14px) del deslizador hairline.</span>
+        </div>
+
+        <div class="radius-card">
+          <div class="radius-demo">
+            <span class="v-dot"></span>
+          </div>
+          <span class="micro">9999px · EXCEPCIÓN 2</span>
+          <span style="font-size: 12px; color: var(--ink-secondary);" data-i18n="radii.ex2">Punto de parámetro modificado (6px neón + borde #111111).</span>
+        </div>
+
+        <div class="radius-card">
+          <div class="radius-demo">
+            <span style="height: 26px; padding: 0 11px; border-radius: 9999px; background: rgba(17,17,17,0.74); color: #FFFFFF; display: inline-flex; align-items: center; gap: 6px;" class="micro">
+              <span style="width: 5px; height: 5px; border-radius: 9999px; background: #D8FF1F;"></span>
+              ORIGINAL
+            </span>
+          </div>
+          <span class="micro">9999px · EXCEPCIÓN 3</span>
+          <span style="font-size: 12px; color: var(--ink-secondary);" data-i18n="radii.ex3">Píldora oscura flotante sobre el lienzo fotográfico.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04. ALL 8 INTERACTIVE VELUM COMPONENTS -->
+    <section id="components" class="sg-section">
+      <div class="sg-section-head">
+        <div>
+          <span class="micro" style="color: var(--ink-secondary);">04 / INTERACTIVE COMPONENTS</span>
+          <h2 data-i18n="comp.title">Los 8 Componentes Interactivos de Velum</h2>
+        </div>
+        <p class="sg-section-note" data-i18n="comp.note">
+          Prueba todos los controles directamente: arrastra los deslizadores (doble clic para restablecer a 0), alterna pestañas, selecciona mosaicos y mantén pulsado Antes / Después.
+        </p>
+      </div>
+
+      <div class="grid-2">
+
+        <!-- COMPONENT 1: HEADER BAR -->
+        <div class="card">
+          <div class="card-header">
+            <span class="micro">01 · <span data-i18n="c1.title">Barra de Cabecera</span></span>
+            <span class="micro" style="color: var(--ink-secondary);">52px · 1px hairline</span>
+          </div>
+          <div class="v-header">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 36" width="84" height="26" aria-hidden="true">
+                <rect x="1.5" y="22.5" width="3" height="3" fill="#D8FF1F" stroke="#111111" stroke-width="1" shape-rendering="crispEdges" />
+                <text x="11" y="26" fill="#111111" font-family="'Instrument Serif', Georgia, serif" font-size="30" font-weight="400" letter-spacing="-0.015em">Velum</text>
+              </svg>
+              <span class="micro" style="color: var(--ink-secondary);" id="demo-history-badge">2 / 4</span>
+            </div>
+            <div class="v-header-actions">
+              <button type="button" class="v-icon-btn" id="demo-undo" title="Undo" aria-label="Undo">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5.5 4L2 7.5L5.5 11"/><path d="M2.5 7.5H10.5C12.433 7.5 14 9.067 14 11V12"/></svg>
+              </button>
+              <button type="button" class="v-icon-btn" id="demo-redo" title="Redo" aria-label="Redo">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10.5 4L14 7.5L10.5 11"/><path d="M13.5 7.5H5.5C3.567 7.5 2 9.067 2 11V12"/></svg>
+              </button>
+              <button type="button" class="v-btn v-btn--primary v-btn--sm" data-toast-key="toast.export" data-i18n="common.export">Exportar</button>
+            </div>
+          </div>
+          <p style="margin: 14px 0 0; font-size: 12px; color: var(--ink-secondary);" data-i18n="c1.desc">
+            Estructura fija de 52px: marca a la izquierda, historial mínimo (Deshacer/Rehacer) y acción principal de exportación a la derecha.
+          </p>
+        </div>
+
+        <!-- COMPONENT 2: 4-TAB RECTANGULAR BAR -->
+        <div class="card">
+          <div class="card-header">
+            <span class="micro">02 · <span data-i18n="c2.title">Barra de 4 Pestañas</span></span>
+            <span class="micro" style="color: var(--ink-secondary);">ADR-008 · 0px radius</span>
+          </div>
+          <div class="v-tabs" role="tablist" id="demo-tabs">
+            <button type="button" class="v-tab" role="tab" data-tab="filters" aria-selected="false">
+              <span data-i18n="tab.filters">Filtros</span>
+              <span class="v-dot"></span>
+            </button>
+            <button type="button" class="v-tab" role="tab" data-tab="adjust" aria-selected="true">
+              <span data-i18n="tab.adjust">Ajustes</span>
+              <span class="v-dot"></span>
+            </button>
+            <button type="button" class="v-tab" role="tab" data-tab="effects" aria-selected="false">
+              <span data-i18n="tab.effects">Efectos</span>
+            </button>
+            <button type="button" class="v-tab" role="tab" data-tab="finish" aria-selected="false">
+              <span data-i18n="tab.finish">Acabado</span>
+            </button>
+          </div>
+          <div class="v-tool-strip" id="demo-tab-content"></div>
+        </div>
+
+        <!-- COMPONENT 3: HAIRLINE SLIDER -->
+        <div class="card">
+          <div class="card-header">
+            <span class="micro">03 · <span data-i18n="c3.title">Deslizador Hairline</span></span>
+            <span class="micro" style="color: var(--ink-secondary);" data-i18n="c3.hint">Doble clic = 0</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 18px;">
+            <div class="v-slider-wrap" data-slider data-min="-100" data-max="100" data-value="24" data-default="0">
+              <div class="v-slider-head">
+                <span class="v-slider-label">
+                  <span class="v-dot"></span>
+                  <span data-i18n="slider.exposure">Exposición</span>
+                </span>
+                <span class="v-slider-val">+24</span>
+              </div>
+              <div class="v-slider-track-area" role="slider" tabindex="0" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="24" aria-label="Exposure">
+                <div class="v-slider-rail">
+                  <div class="v-slider-zero" style="left: 50%;"></div>
+                  <div class="v-slider-fill"></div>
+                  <div class="v-slider-thumb"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="v-slider-wrap" data-slider data-min="-100" data-max="100" data-value="-14" data-default="0">
+              <div class="v-slider-head">
+                <span class="v-slider-label">
+                  <span class="v-dot"></span>
+                  <span data-i18n="slider.warmth">Calidez</span>
+                </span>
+                <span class="v-slider-val">-14</span>
+              </div>
+              <div class="v-slider-track-area" role="slider" tabindex="0" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="-14" aria-label="Warmth">
+                <div class="v-slider-rail">
+                  <div class="v-slider-zero" style="left: 50%;"></div>
+                  <div class="v-slider-fill"></div>
+                  <div class="v-slider-thumb"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="v-slider-wrap" data-slider data-min="0" data-max="100" data-value="0" data-default="0">
+              <div class="v-slider-head">
+                <span class="v-slider-label">
+                  <span class="v-dot v-dot--hidden"></span>
+                  <span data-i18n="slider.grain">Grano 35mm</span>
+                </span>
+                <span class="v-slider-val">0</span>
+              </div>
+              <div class="v-slider-track-area" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Film grain">
+                <div class="v-slider-rail">
+                  <div class="v-slider-zero" style="left: 0%;"></div>
+                  <div class="v-slider-fill"></div>
+                  <div class="v-slider-thumb"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COMPONENT 4 & 5: SEGMENTED STRIP + CANCEL/CONFIRM SHEET BAR -->
+        <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 24px;">
+          <div>
+            <div class="card-header">
+              <span class="micro">04 · <span data-i18n="c4.title">Tira Segmentada 1px</span></span>
+              <span class="micro" style="color: var(--ink-secondary);">0px · #D8FF1F</span>
+            </div>
+            <div class="v-segmented" data-segmented role="group" aria-label="Aspect ratio">
+              <button type="button" class="v-seg-btn" aria-pressed="false" data-i18n="ratio.free">Libre</button>
+              <button type="button" class="v-seg-btn" aria-pressed="false">1:1</button>
+              <button type="button" class="v-seg-btn" aria-pressed="true">4:5</button>
+              <button type="button" class="v-seg-btn" aria-pressed="false">3:2</button>
+              <button type="button" class="v-seg-btn" aria-pressed="false">16:9</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="card-header">
+              <span class="micro">05 · <span data-i18n="c5.title">Barra de Hoja Cancelar / Confirmar</span></span>
+              <span class="micro" style="color: var(--ink-secondary);">48px</span>
+            </div>
+            <div class="v-sheet-bar">
+              <button type="button" class="v-sheet-action v-sheet-action--cancel" data-toast-key="toast.cancel" aria-label="Cancel">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5"/></svg>
+              </button>
+              <div class="v-sheet-title">
+                <span class="v-dot"></span>
+                <span class="micro" data-i18n="c5.sheetTool">RECORTE · 4:5</span>
+              </div>
+              <button type="button" class="v-sheet-action v-sheet-action--confirm" data-toast-key="toast.confirm" aria-label="Confirm">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8.5L6.5 12L13 4.5"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- COMPONENT 6: MASONRY TILE WITH DOUBLE-OUTLINE SELECTION -->
+        <div class="card" style="grid-column: 1 / -1;">
+          <div class="card-header">
+            <span class="micro">06 · <span data-i18n="c6.title">Mosaico con Selección de Doble Contorno</span></span>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="micro" id="masonry-count" style="color: var(--ink-secondary);">2 / 4</span>
+              <button type="button" class="v-btn v-btn--outline v-btn--sm" id="masonry-clear" data-i18n="c6.clear">Limpiar selección</button>
+            </div>
+          </div>
+
+          <div class="v-masonry" id="demo-masonry">
+            <!-- Tile 1 (Selected) -->
+            <button type="button" class="v-tile" aria-pressed="true" aria-label="Study 01">
+              <svg viewBox="0 0 240 300" xmlns="http://www.w3.org/2000/svg">
+                <rect width="240" height="300" fill="#E8E4DC"/>
+                <rect x="0" y="190" width="240" height="110" fill="#D5CFC4"/>
+                <path d="M44 260V108C44 66 78 36 120 36C162 36 196 66 196 108V260H44Z" fill="#2A2825"/>
+                <path d="M120 36C155 36 184 61 193 96L76 260H44V108C44 66 78 36 120 36Z" fill="#524E47"/>
+                <rect x="0" y="256" width="240" height="44" fill="#1F1E1C"/>
+              </svg>
+              <span class="v-tile-check" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#111111" stroke-width="1.6"><path d="M2 6.2L4.8 9L10 3"/></svg>
+              </span>
+              <span class="v-tile-caption">VLM_014 · 4:5</span>
+            </button>
+
+            <!-- Tile 2 (Unselected) -->
+            <button type="button" class="v-tile" aria-pressed="false" aria-label="Study 02">
+              <svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+                <rect width="240" height="240" fill="#DDDAD2"/>
+                <rect x="0" y="148" width="240" height="92" fill="#B8B2A6"/>
+                <circle cx="164" cy="76" r="28" fill="#FAFAF8"/>
+                <polygon points="0,148 92,98 168,148" fill="#5E5B54"/>
+                <polygon points="96,148 182,112 240,148" fill="#3B3935"/>
+                <line x1="0" y1="148" x2="240" y2="148" stroke="#111111" stroke-width="1" opacity="0.25"/>
+              </svg>
+              <span class="v-tile-check" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#111111" stroke-width="1.6"><path d="M2 6.2L4.8 9L10 3"/></svg>
+              </span>
+              <span class="v-tile-caption">VLM_015 · 1:1</span>
+            </button>
+
+            <!-- Tile 3 (Selected) -->
+            <button type="button" class="v-tile" aria-pressed="true" aria-label="Study 03">
+              <svg viewBox="0 0 240 320" xmlns="http://www.w3.org/2000/svg">
+                <rect width="240" height="320" fill="#232321"/>
+                <rect x="26" y="26" width="188" height="268" fill="#E6E2D8"/>
+                <rect x="26" y="26" width="96" height="268" fill="#C9C3B7"/>
+                <polygon points="122,26 214,132 214,294 122,294" fill="#8C867B"/>
+                <rect x="64" y="110" width="58" height="112" fill="#181816"/>
+              </svg>
+              <span class="v-tile-check" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#111111" stroke-width="1.6"><path d="M2 6.2L4.8 9L10 3"/></svg>
+              </span>
+              <span class="v-tile-caption">VLM_016 · 3:4</span>
+            </button>
+
+            <!-- Tile 4 (Unselected) -->
+            <button type="button" class="v-tile" aria-pressed="false" aria-label="Study 04">
+              <svg viewBox="0 0 240 270" xmlns="http://www.w3.org/2000/svg">
+                <rect width="240" height="270" fill="#EAE7E0"/>
+                <rect x="0" y="0" width="240" height="135" fill="#CFCAC0"/>
+                <rect x="34" y="62" width="172" height="156" fill="#353430"/>
+                <rect x="52" y="80" width="136" height="120" fill="#EAE7E0"/>
+                <line x1="120" y1="80" x2="120" y2="200" stroke="#353430" stroke-width="4"/>
+                <line x1="52" y1="140" x2="188" y2="140" stroke="#353430" stroke-width="4"/>
+              </svg>
+              <span class="v-tile-check" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#111111" stroke-width="1.6"><path d="M2 6.2L4.8 9L10 3"/></svg>
+              </span>
+              <span class="v-tile-caption">VLM_017 · 8:9</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- COMPONENT 7: BEFORE / AFTER OVERLAY CONTROL -->
+        <div class="card">
+          <div class="card-header">
+            <span class="micro">07 · <span data-i18n="c7.title">Control Flotante Antes / Después</span></span>
+            <span class="micro" style="color: var(--ink-secondary);" data-i18n="c7.hint">Pulsa o mantén</span>
+          </div>
+
+          <div class="v-canvas-stage">
+            <svg id="ba-artwork" class="v-canvas-artwork is-graded" viewBox="0 0 480 300" xmlns="http://www.w3.org/2000/svg">
+              <rect width="480" height="300" fill="#DDD6C7"/>
+              <rect x="0" y="176" width="480" height="124" fill="#B7AD9B"/>
+              <rect x="44" y="54" width="156" height="246" fill="#4A453D"/>
+              <rect x="78" y="88" width="88" height="120" fill="#EAE3D2"/>
+              <polygon points="200,54 348,176 200,176" fill="#6F685D"/>
+              <circle cx="366" cy="96" r="34" fill="#F6EFE0"/>
+              <rect x="280" y="176" width="200" height="124" fill="#2E2B26"/>
+              <line x1="0" y1="176" x2="480" y2="176" stroke="#111111" stroke-width="1" opacity="0.2"/>
+            </svg>
+            <button type="button" class="v-overlay-pill" id="ba-toggle" data-state="edited" aria-pressed="false">
+              <span class="v-overlay-pill-dot"></span>
+              <span id="ba-label" data-i18n="ba.edited">EDITADO · VLM-01</span>
+            </button>
+          </div>
+          <p style="margin: 14px 0 0; font-size: 12px; color: var(--ink-secondary);" data-i18n="c7.desc">
+            Píldora flotante (radio 9999px, scrim rgba(17,17,17,0.74)) para alternar al instante entre la captura original y el revelado actual.
+          </p>
+        </div>
+
+        <!-- COMPONENT 8: OUTLINE & FULL-WIDTH BLACK BUTTONS -->
+        <div class="card">
+          <div class="card-header">
+            <span class="micro">08 · <span data-i18n="c8.title">Botones Outline y Negro Ancho Completo</span></span>
+            <span class="micro" style="color: var(--ink-secondary);">0px · 40px height</span>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <button type="button" class="v-btn v-btn--primary v-btn--block" data-toast-key="toast.export" data-i18n="c8.primary">
+              Exportar fotografía (JPG · 100%)
+            </button>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <button type="button" class="v-btn v-btn--outline" data-toast-key="toast.reset" data-i18n="c8.outline">
+                Restablecer ajustes
+              </button>
+              <button type="button" class="v-btn v-btn--neon" data-toast-key="toast.apply" data-i18n="c8.neon">
+                Aplicar lote (2)
+              </button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <button type="button" class="v-btn v-btn--primary" disabled data-i18n="c8.disabledPrimary">
+                Sin cambios
+              </button>
+              <button type="button" class="v-btn v-btn--outline" disabled data-i18n="c8.disabledOutline">
+                Deshabilitado
+              </button>
+            </div>
+          </div>
+
+          <p style="margin: 14px 0 0; font-size: 12px; color: var(--ink-secondary);" data-i18n="c8.desc">
+            Acción primaria en negro pleno (#111111), secundarias en contorno 1px y botón neón reservado solo para confirmaciones quirúrgicas en lote.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 05. MOBILE (390PX) VS DESKTOP FRAME COMPARISON -->
+    <section id="frames" class="sg-section">
+      <div class="sg-section-head">
+        <div>
+          <span class="micro" style="color: var(--ink-secondary);">05 / RESPONSIVE ARCHITECTURE</span>
+          <h2 data-i18n="frames.title">Comparativa Móvil (390px) vs Escritorio</h2>
+        </div>
+        <p class="sg-section-note" data-i18n="frames.note">
+          En móvil el editor apila el lienzo sobre la hoja de control inferior; en escritorio el lienzo respira en papel cálido junto a un riel inspector derecho de 320px.
+        </p>
+      </div>
+
+      <div class="frames-layout">
+
+        <!-- MOBILE 390PX FRAME -->
+        <div class="frame-shell mobile-device">
+          <div class="frame-bar">
+            <span class="micro">MOBILE · 390 × 680</span>
+            <span class="micro" style="color: var(--ink-secondary);">1:1 SCALE</span>
+          </div>
+
+          <!-- Mobile Header -->
+          <div style="height: 48px; background: #FFFFFF; border-bottom: 1px solid #E4E4E0; padding: 0 12px; display: flex; align-items: center; justify-content: space-between;">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 36" width="74" height="23" aria-hidden="true">
+              <rect x="1.5" y="22.5" width="3" height="3" fill="#D8FF1F" stroke="#111111" stroke-width="1" shape-rendering="crispEdges" />
+              <text x="11" y="26" fill="#111111" font-family="'Instrument Serif', Georgia, serif" font-size="30" font-weight="400" letter-spacing="-0.015em">Velum</text>
+            </svg>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <span class="v-icon-btn" style="width: 28px; height: 28px;">↺</span>
+              <span class="v-btn v-btn--primary" style="height: 28px; padding: 0 10px; font-size: 11px;" data-i18n="common.export">Exportar</span>
+            </div>
+          </div>
+
+          <!-- Mobile Canvas -->
+          <div style="padding: 18px 16px; background: #FAFAF8; position: relative;">
+            <div class="v-canvas-stage">
+              <svg class="v-canvas-artwork is-graded" viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg">
+                <rect width="360" height="320" fill="#E3DDD0"/>
+                <rect x="0" y="205" width="360" height="115" fill="#BFB5A2"/>
+                <path d="M68 290V116C68 62 112 24 180 24C248 24 292 62 292 116V290H68Z" fill="#2A2723"/>
+                <path d="M180 24C224 24 260 50 278 90L138 290H68V116C68 62 112 24 180 24Z" fill="#59534A"/>
+              </svg>
+              <span class="v-overlay-pill" style="height: 26px; font-size: 9px; bottom: 10px; right: 10px;">
+                <span class="v-overlay-pill-dot"></span>
+                <span data-i18n="frames.ba">ANTES / DESPUÉS</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Mobile Bottom Control Sheet -->
+          <div style="background: #FFFFFF; border-top: 1px solid #E4E4E0; padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 14px;">
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div class="v-slider-head">
+                <span class="v-slider-label"><span class="v-dot"></span><span data-i18n="slider.exposure">Exposición</span></span>
+                <span class="v-slider-val">+18</span>
+              </div>
+              <div style="position: relative; height: 14px; display: flex; align-items: center;">
+                <div class="v-slider-rail">
+                  <div class="v-slider-zero" style="left: 50%;"></div>
+                  <div class="v-slider-fill" style="left: 50%; width: 18%;"></div>
+                  <div class="v-slider-thumb" style="left: 68%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="v-tabs" style="height: 38px;">
+              <span class="v-tab" style="font-size: 11px;" data-i18n="tab.filters">Filtros</span>
+              <span class="v-tab" aria-selected="true" style="font-size: 11px;" data-i18n="tab.adjust">Ajustes</span>
+              <span class="v-tab" style="font-size: 11px;" data-i18n="tab.effects">Efectos</span>
+              <span class="v-tab" style="font-size: 11px;" data-i18n="tab.finish">Acabado</span>
+            </div>
+          </div>
+
+          <!-- Mobile Sheet Bar -->
+          <div style="height: 44px; background: #FFFFFF; border-top: 1px solid #E4E4E0; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;">
+            <span style="display: flex; justify-content: center; border-right: 1px solid #E4E4E0; height: 100%; align-items: center;">×</span>
+            <span class="micro" style="text-align: center;" data-i18n="frames.sheetLabel">EXPOSICIÓN</span>
+            <span style="display: flex; justify-content: center; border-left: 1px solid #E4E4E0; height: 100%; align-items: center; background: #D8FF1F;">✓</span>
+          </div>
+        </div>
+
+        <!-- DESKTOP 1280PX FRAME -->
+        <div class="frame-shell">
+          <div class="frame-bar">
+            <span class="micro">DESKTOP · 1280px EDITORIAL WORKSPACE</span>
+            <span class="micro" style="color: var(--ink-secondary);" data-i18n="frames.railNote">LIENZO + RIEL INSPECTOR 320px</span>
+          </div>
+
+          <!-- Desktop Header -->
+          <div style="height: 48px; background: #FFFFFF; border-bottom: 1px solid #E4E4E0; padding: 0 18px; display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 14px;">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 36" width="76" height="24" aria-hidden="true">
+                <rect x="1.5" y="22.5" width="3" height="3" fill="#D8FF1F" stroke="#111111" stroke-width="1" shape-rendering="crispEdges" />
+                <text x="11" y="26" fill="#111111" font-family="'Instrument Serif', Georgia, serif" font-size="30" font-weight="400" letter-spacing="-0.015em">Velum</text>
+              </svg>
+              <span class="micro" style="color: var(--ink-secondary);">VLM_014.JPG · 3840×2560</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="v-icon-btn" style="width: 30px; height: 30px;">↺</span>
+              <span class="v-icon-btn" style="width: 30px; height: 30px;">↻</span>
+              <span class="micro" style="border: 1px solid #111111; padding: 4px 7px; background: #D8FF1F;">ES</span>
+            </div>
+          </div>
+
+          <!-- Desktop Workspace -->
+          <div class="desktop-workspace">
+            <!-- Expansive Gallery Mat Canvas -->
+            <div class="desktop-canvas-pane">
+              <div class="v-canvas-stage" style="max-width: 440px; width: 100%;">
+                <svg class="v-canvas-artwork is-graded" viewBox="0 0 440 320" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="440" height="320" fill="#E3DDD0"/>
+                  <rect x="0" y="200" width="440" height="120" fill="#BFB5A2"/>
+                  <path d="M98 286V112C98 58 148 22 220 22C292 22 342 58 342 112V286H98Z" fill="#2A2723"/>
+                  <path d="M220 22C264 22 302 48 322 86L176 286H98V112C98 58 148 22 220 22Z" fill="#59534A"/>
+                </svg>
+                <span class="v-overlay-pill" style="height: 26px; font-size: 9px;">
+                  <span class="v-overlay-pill-dot"></span>
+                  <span data-i18n="frames.ba">ANTES / DESPUÉS</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Right Inspector Rail -->
+            <div class="desktop-rail">
+              <div class="desktop-rail-body">
+                <div class="v-tabs" style="height: 36px;">
+                  <span class="v-tab" style="font-size: 10px;" data-i18n="tab.filters">Filtros</span>
+                  <span class="v-tab" aria-selected="true" style="font-size: 10px;" data-i18n="tab.adjust">Ajustes</span>
+                  <span class="v-tab" style="font-size: 10px;" data-i18n="tab.effects">Efectos</span>
+                  <span class="v-tab" style="font-size: 10px;" data-i18n="tab.finish">Acabado</span>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 14px; padding-top: 4px;">
+                  <div>
+                    <div class="v-slider-head" style="margin-bottom: 6px;">
+                      <span class="v-slider-label" style="font-size: 11px;"><span class="v-dot"></span><span data-i18n="slider.exposure">Exposición</span></span>
+                      <span class="v-slider-val" style="font-size: 11px;">+18</span>
+                    </div>
+                    <div class="v-slider-rail"><div class="v-slider-zero" style="left: 50%;"></div><div class="v-slider-fill" style="left: 50%; width: 18%;"></div><div class="v-slider-thumb" style="left: 68%;"></div></div>
+                  </div>
+
+                  <div>
+                    <div class="v-slider-head" style="margin-bottom: 6px;">
+                      <span class="v-slider-label" style="font-size: 11px;"><span class="v-dot"></span><span data-i18n="frames.contrast">Contraste</span></span>
+                      <span class="v-slider-val" style="font-size: 11px;">+10</span>
+                    </div>
+                    <div class="v-slider-rail"><div class="v-slider-zero" style="left: 50%;"></div><div class="v-slider-fill" style="left: 50%; width: 10%;"></div><div class="v-slider-thumb" style="left: 60%;"></div></div>
+                  </div>
+
+                  <div>
+                    <div class="v-slider-head" style="margin-bottom: 6px;">
+                      <span class="v-slider-label" style="font-size: 11px;"><span class="v-dot v-dot--hidden"></span><span data-i18n="frames.highlights">Luces</span></span>
+                      <span class="v-slider-val" style="font-size: 11px;">0</span>
+                    </div>
+                    <div class="v-slider-rail"><div class="v-slider-zero" style="left: 50%;"></div><div class="v-slider-thumb" style="left: 50%;"></div></div>
+                  </div>
+
+                  <div>
+                    <div class="v-slider-head" style="margin-bottom: 6px;">
+                      <span class="v-slider-label" style="font-size: 11px;"><span class="v-dot"></span><span data-i18n="slider.warmth">Calidez</span></span>
+                      <span class="v-slider-val" style="font-size: 11px;">+12</span>
+                    </div>
+                    <div class="v-slider-rail"><div class="v-slider-zero" style="left: 50%;"></div><div class="v-slider-fill" style="left: 50%; width: 12%;"></div><div class="v-slider-thumb" style="left: 62%;"></div></div>
+                  </div>
+                </div>
+
+                <div style="border-top: 1px solid #E4E4E0; padding-top: 14px;">
+                  <div class="micro" style="color: var(--ink-secondary); margin-bottom: 8px;" data-i18n="frames.ratio">PROPORCIÓN</div>
+                  <div class="v-segmented">
+                    <span class="v-seg-btn" style="height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px;">1:1</span>
+                    <span class="v-seg-btn" aria-pressed="true" style="height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px;">4:5</span>
+                    <span class="v-seg-btn" style="height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px;">3:2</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="desktop-rail-foot" style="display: flex; flex-direction: column; gap: 8px;">
+                <span class="v-btn v-btn--primary v-btn--block" style="height: 36px; font-size: 12px;" data-i18n="common.export">Exportar</span>
+                <span class="v-btn v-btn--outline v-btn--block" style="height: 32px; font-size: 11px;" data-i18n="c8.outline">Restablecer ajustes</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <div class="sg-toast" id="sg-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const I18N = {
+        es: {
+          "header.subtitle": "Sistema de Diseño v1.0",
+          "nav.brand": "Marca",
+          "nav.color": "Color & WCAG",
+          "nav.type": "Tipografía",
+          "nav.components": "Componentes",
+          "nav.frames": "Móvil vs Escritorio",
+          "hero.kicker": "VELUM · FOTOGRAFÍA ANALÓGICA EDITORIAL",
+          "hero.title": "Minimalismo de galería.<br />Cero ruido visual.",
+          "hero.chipHairline": "Bordes 1px · Radio 0px",
+          "hero.chipNeon": "Acento neón ≤ 5% viewport",
+          "hero.desc": "Sistema visual diseñado desde cero para Velum: papel cálido de archivo (#FAFAF8), tinta arquitectónica (#111111), ausencia total de sombras pesadas o degradados y un acento lima quirúrgico reservado exclusivamente para estados activos.",
+          "brand.title": "Wordmark e Ícono Originales",
+          "brand.note": "Proporciones editoriales verticales en Instrument Serif con marca de registro cuadrada de 2px (#D8FF1F + borde 1px #111111) y símbolo geométrico de doble hoja de papel vellum.",
+          "brand.wordmarkRule": "Vertical · Sin cursiva",
+          "brand.wordmarkDesc": "La marca de registro neón (cuadrado interior de 2px con trazo 1px #111111) actúa como punto de calce de imprenta junto al glifo vertical.",
+          "brand.iconDesc": "Dos láminas rectangulares desplazadas (trazo 1.5px #111111 sobre #FAFAF8) con la esquina superior derecha de intersección en #D8FF1F (4.8% del área).",
+          "color.title": "Paleta de Archivo y Reglas WCAG",
+          "color.note": "Haz clic en cualquier ficha para copiar el valor del token. El verde neón (#D8FF1F) nunca se usa como texto ni icono sobre blanco.",
+          "swatch.canvas": "Papel cálido de galería",
+          "swatch.surface": "Superficie pura de archivo",
+          "swatch.inkPrimary": "Tinta principal (18.9:1 AAA)",
+          "swatch.inkSecondary": "Tinta secundaria (7.0:1 AAA)",
+          "swatch.inkInverse": "Texto sobre negro y scrim",
+          "swatch.borderStrong": "Líneas arquitectónicas de control",
+          "swatch.borderSubtle": "Divisores estructurales",
+          "swatch.neon": "Solo activo / selección",
+          "swatch.scrim": "Píldoras flotantes sobre foto",
+          "wcag.pass1": "#111111 sobre #D8FF1F + borde 1px #111111",
+          "wcag.pass1Desc": "PERMITIDO y OBLIGATORIO: siempre combinar relleno neón con tinta #111111 y borde 1px solid #111111 sobre superficies claras.",
+          "wcag.fail1": "#D8FF1F texto/icono sobre #FFFFFF",
+          "wcag.fail1Desc": "PROHIBIDO: contraste insuficiente (1.14:1). Nunca usar #D8FF1F para tipografía, iconos sueltos ni bordes sin marco #111111 sobre blanco.",
+          "wcag.pass2": "#595959 tinta secundaria sobre #FFFFFF",
+          "wcag.pass2Desc": "PERMITIDO: legibilidad AAA para etiquetas secundarias, pestañas inactivas y metadatos editoriales.",
+          "wcag.pass3": "#FFFFFF sobre overlay.scrim (74%)",
+          "wcag.pass3Desc": "PERMITIDO: garantiza contraste sobre fotografías luminosas u oscuras en el control Antes / Después.",
+          "type.title": "Escala Tipográfica y Radios",
+          "type.note": "Tres familias con roles estrictos. Radio 0px por defecto en toda la interfaz, con exactamente tres excepciones circulares/píldora (9999px).",
+          "type.sampleHero": "Luz de película, orden silencioso.",
+          "type.useHero": "Wordmark vertical y titulares de galería",
+          "type.sampleSans": "Exposición · Contraste · Luces · Sombras · Calidez",
+          "type.useSans": "Etiquetas UI, herramientas y botones",
+          "type.useMono": "Valores numéricos sin saltos de ancho",
+          "type.useMicro": "Micro-etiquetas en mayúsculas y HUD",
+          "radii.default": "Pestañas, botones, tarjetas, chips, hojas y tiras.",
+          "radii.ex1": "Tirador circular (14px) del deslizador hairline.",
+          "radii.ex2": "Punto de parámetro modificado (6px neón + borde #111111).",
+          "radii.ex3": "Píldora oscura flotante sobre el lienzo fotográfico.",
+          "comp.title": "Los 8 Componentes Interactivos de Velum",
+          "comp.note": "Prueba todos los controles directamente: arrastra los deslizadores (doble clic para restablecer a 0), alterna pestañas, selecciona mosaicos y mantén pulsado Antes / Después.",
+          "c1.title": "Barra de Cabecera",
+          "c1.desc": "Estructura fija de 52px: marca a la izquierda, historial mínimo (Deshacer/Rehacer) y acción principal de exportación a la derecha.",
+          "common.export": "Exportar",
+          "c2.title": "Barra de 4 Pestañas",
+          "tab.filters": "Filtros",
+          "tab.adjust": "Ajustes",
+          "tab.effects": "Efectos",
+          "tab.finish": "Acabado",
+          "c3.title": "Deslizador Hairline",
+          "c3.hint": "Doble clic = 0",
+          "slider.exposure": "Exposición",
+          "slider.warmth": "Calidez",
+          "slider.grain": "Grano 35mm",
+          "c4.title": "Tira Segmentada 1px",
+          "ratio.free": "Libre",
+          "c5.title": "Barra de Hoja Cancelar / Confirmar",
+          "c5.sheetTool": "RECORTE · 4:5",
+          "c6.title": "Mosaico con Selección de Doble Contorno",
+          "c6.clear": "Limpiar selección",
+          "c7.title": "Control Flotante Antes / Después",
+          "c7.hint": "Pulsa o mantén",
+          "ba.edited": "EDITADO · VLM-01",
+          "ba.original": "ORIGINAL · SIN EDITAR",
+          "c7.desc": "Píldora flotante (radio 9999px, scrim rgba(17,17,17,0.74)) para alternar al instante entre la captura original y el revelado actual.",
+          "c8.title": "Botones Outline y Negro Ancho Completo",
+          "c8.primary": "Exportar fotografía (JPG · 100%)",
+          "c8.outline": "Restablecer ajustes",
+          "c8.neon": "Aplicar lote (2)",
+          "c8.disabledPrimary": "Sin cambios",
+          "c8.disabledOutline": "Deshabilitado",
+          "c8.desc": "Acción primaria en negro pleno (#111111), secundarias en contorno 1px y botón neón reservado solo para confirmaciones quirúrgicas en lote.",
+          "frames.title": "Comparativa Móvil (390px) vs Escritorio",
+          "frames.note": "En móvil el editor apila el lienzo sobre la hoja de control inferior; en escritorio el lienzo respira en papel cálido junto a un riel inspector derecho de 320px.",
+          "frames.ba": "ANTES / DESPUÉS",
+          "frames.sheetLabel": "EXPOSICIÓN",
+          "frames.railNote": "LIENZO + RIEL INSPECTOR 320px",
+          "frames.contrast": "Contraste",
+          "frames.highlights": "Luces",
+          "frames.ratio": "PROPORCIÓN",
+          "toast.copied": "Copiado:",
+          "toast.export": "Exportación local preparada (JPG · 100%)",
+          "toast.reset": "Ajustes restablecidos a 0",
+          "toast.apply": "Receta aplicada a 2 fotografías",
+          "toast.cancel": "Cambios de hoja descartados",
+          "toast.confirm": "Cambios de hoja confirmados",
+          "toast.sliderReset": "Restablecido a 0"
+        },
+        en: {
+          "header.subtitle": "Design System v1.0",
+          "nav.brand": "Brand",
+          "nav.color": "Color & WCAG",
+          "nav.type": "Typography",
+          "nav.components": "Components",
+          "nav.frames": "Mobile vs Desktop",
+          "hero.kicker": "VELUM · EDITORIAL ANALOG PHOTOGRAPHY",
+          "hero.title": "Gallery minimalism.<br />Zero visual noise.",
+          "hero.chipHairline": "1px Hairlines · 0px Radius",
+          "hero.chipNeon": "Neon accent ≤ 5% viewport",
+          "hero.desc": "Visual language designed clean-room for Velum: warm archival gallery paper (#FAFAF8), architectural ink (#111111), zero heavy shadows or gradients, and a surgical neon accent reserved strictly for active states.",
+          "brand.title": "Original Wordmark & Icon",
+          "brand.note": "Upright editorial proportions in Instrument Serif with a 2px neon registration square (#D8FF1F + 1px #111111 border) and a dual-sheet geometric vellum mark.",
+          "brand.wordmarkRule": "Upright · Non-italic",
+          "brand.wordmarkDesc": "The neon registration mark (2px inner square with a crisp 1px #111111 stroke) acts as an editorial print crop point beside the upright wordmark.",
+          "brand.iconDesc": "Two offset archival sheets (1.5px #111111 stroke on #FAFAF8) with the overlapping upper-right corner filled in #D8FF1F (4.8% area).",
+          "color.title": "Archival Palette & WCAG Rules",
+          "color.note": "Click any swatch to copy its token value. Neon (#D8FF1F) is strictly forbidden for text or unframed icons on white.",
+          "swatch.canvas": "Warm gallery paper",
+          "swatch.surface": "Pure archival surface",
+          "swatch.inkPrimary": "Primary ink (18.9:1 AAA)",
+          "swatch.inkSecondary": "Secondary ink (7.0:1 AAA)",
+          "swatch.inkInverse": "Ink on black and scrim",
+          "swatch.borderStrong": "Architectural control hairlines",
+          "swatch.borderSubtle": "Structural dividers",
+          "swatch.neon": "Active / selection ONLY",
+          "swatch.scrim": "Floating on-photo HUD pills",
+          "wcag.pass1": "#111111 on #D8FF1F + 1px #111111 border",
+          "wcag.pass1Desc": "ALLOWED & REQUIRED: always pair neon fill with #111111 ink and a 1px solid #111111 border on light surfaces.",
+          "wcag.fail1": "#D8FF1F text/icon on #FFFFFF",
+          "wcag.fail1Desc": "FORBIDDEN: failing contrast (1.14:1). Never use #D8FF1F for text, bare icons, or unframed borders directly on white.",
+          "wcag.pass2": "#595959 secondary ink on #FFFFFF",
+          "wcag.pass2Desc": "ALLOWED: WCAG AAA legibility for secondary metadata, inactive tabs, and editorial captions.",
+          "wcag.pass3": "#FFFFFF on overlay.scrim (74%)",
+          "wcag.pass3Desc": "ALLOWED: guarantees AAA readability over bright or dark photography in Before / After controls.",
+          "type.title": "Typography Scale & Radii",
+          "type.note": "Three typefaces with strict editorial roles. 0px radius everywhere by default, with exactly three circular/pill exceptions (9999px).",
+          "type.sampleHero": "Film light, quiet structure.",
+          "type.useHero": "Upright wordmark & gallery headings",
+          "type.sampleSans": "Exposure · Contrast · Highlights · Shadows · Warmth",
+          "type.useSans": "UI labels, tool titles, and buttons",
+          "type.useMono": "Zero-jitter numeric readouts",
+          "type.useMicro": "Uppercase micro-labels & HUD",
+          "radii.default": "Tabs, buttons, cards, chips, sheets, and strips.",
+          "radii.ex1": "Circular thumb (14px) on hairline sliders.",
+          "radii.ex2": "Modified-parameter dot (6px neon + #111111 border).",
+          "radii.ex3": "Dark translucent overlay pill over photography.",
+          "comp.title": "All 8 Interactive Velum Components",
+          "comp.note": "Test every primitive live: drag hairline sliders (double-click to reset to 0), switch tabs, toggle masonry selection, and hold or click Before / After.",
+          "c1.title": "Header Bar",
+          "c1.desc": "Fixed 52px bar: wordmark on the left, minimal Undo/Redo history, and primary Export action on the right.",
+          "common.export": "Export",
+          "c2.title": "4-Tab Rectangular Bar",
+          "tab.filters": "Filters",
+          "tab.adjust": "Adjust",
+          "tab.effects": "Effects",
+          "tab.finish": "Finish",
+          "c3.title": "Hairline Slider",
+          "c3.hint": "Double-click = 0",
+          "slider.exposure": "Exposure",
+          "slider.warmth": "Warmth",
+          "slider.grain": "35mm Grain",
+          "c4.title": "Segmented 1px Strip",
+          "ratio.free": "Free",
+          "c5.title": "Cancel / Confirm Sheet Bar",
+          "c5.sheetTool": "CROP · 4:5",
+          "c6.title": "Masonry Tile with Double-Outline Selection",
+          "c6.clear": "Clear selection",
+          "c7.title": "Before / After Overlay Control",
+          "c7.hint": "Click or hold",
+          "ba.edited": "EDITED · VLM-01",
+          "ba.original": "ORIGINAL · UNEDITED",
+          "c7.desc": "Floating overlay pill (9999px radius, rgba(17,17,17,0.74) scrim) for instant comparison between original capture and current grade.",
+          "c8.title": "Outline & Full-Width Black Buttons",
+          "c8.primary": "Export photograph (JPG · 100%)",
+          "c8.outline": "Reset adjustments",
+          "c8.neon": "Apply batch (2)",
+          "c8.disabledPrimary": "No changes",
+          "c8.disabledOutline": "Disabled",
+          "c8.desc": "Solid black (#111111) primary action, 1px architectural outline secondary buttons, and surgical neon reserved for batch confirmations.",
+          "frames.title": "Mobile (390px) vs Desktop Comparison",
+          "frames.note": "On mobile, the canvas stacks directly above the bottom control sheet; on desktop, the photograph breathes on warm paper beside a 320px right inspector rail.",
+          "frames.ba": "BEFORE / AFTER",
+          "frames.sheetLabel": "EXPOSURE",
+          "frames.railNote": "CANVAS + 320px INSPECTOR RAIL",
+          "frames.contrast": "Contrast",
+          "frames.highlights": "Highlights",
+          "frames.ratio": "ASPECT RATIO",
+          "toast.copied": "Copied:",
+          "toast.export": "Local export ready (JPG · 100%)",
+          "toast.reset": "Adjustments reset to 0",
+          "toast.apply": "Recipe applied to 2 photos",
+          "toast.cancel": "Sheet edits discarded",
+          "toast.confirm": "Sheet edits confirmed",
+          "toast.sliderReset": "Reset to 0"
+        }
+      };
+
+      const TAB_ITEMS = {
+        es: {
+          filters: [
+            { label: "VLM-01 Cálido", mod: true, active: true },
+            { label: "VLM-02 Plata", mod: false },
+            { label: "VLM-03 Tungsteno", mod: false },
+            { label: "VLM-04 Lino", mod: false }
+          ],
+          adjust: [
+            { label: "Exposición", mod: true, active: true },
+            { label: "Contraste", mod: true },
+            { label: "Luces", mod: false },
+            { label: "Sombras", mod: false },
+            { label: "Calidez", mod: true },
+            { label: "Saturación", mod: false },
+            { label: "Nitidez", mod: false },
+            { label: "Viñeta", mod: false },
+            { label: "Recorte", mod: false }
+          ],
+          effects: [
+            { label: "Grano 35mm", mod: false, active: true },
+            { label: "Polvo fino", mod: false },
+            { label: "Halación", mod: false },
+            { label: "Fuga de luz", mod: false }
+          ],
+          finish: [
+            { label: "Marco Galería", mod: false, active: true },
+            { label: "Borde 35mm", mod: false },
+            { label: "Sello Fecha", mod: false }
+          ]
+        },
+        en: {
+          filters: [
+            { label: "VLM-01 Warm", mod: true, active: true },
+            { label: "VLM-02 Silver", mod: false },
+            { label: "VLM-03 Tungsten", mod: false },
+            { label: "VLM-04 Linen", mod: false }
+          ],
+          adjust: [
+            { label: "Exposure", mod: true, active: true },
+            { label: "Contrast", mod: true },
+            { label: "Highlights", mod: false },
+            { label: "Shadows", mod: false },
+            { label: "Warmth", mod: true },
+            { label: "Saturation", mod: false },
+            { label: "Sharpness", mod: false },
+            { label: "Vignette", mod: false },
+            { label: "Crop", mod: false }
+          ],
+          effects: [
+            { label: "35mm Grain", mod: false, active: true },
+            { label: "Fine Dust", mod: false },
+            { label: "Halation", mod: false },
+            { label: "Light Leak", mod: false }
+          ],
+          finish: [
+            { label: "Gallery Mat", mod: false, active: true },
+            { label: "35mm Border", mod: false },
+            { label: "Date Stamp", mod: false }
+          ]
+        }
+      };
+
+      let currentLang = "es";
+      let activeTab = "adjust";
+      let historyIndex = 2;
+      const historyMax = 4;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        const el = document.getElementById("sg-toast");
+        el.textContent = msg;
+        el.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("is-visible"), 1900);
+      }
+
+      function renderTabContent() {
+        const container = document.getElementById("demo-tab-content");
+        const items = TAB_ITEMS[currentLang][activeTab] || [];
+        container.innerHTML = "";
+        items.forEach((item, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "v-tool-chip";
+          btn.setAttribute("aria-pressed", item.active ? "true" : "false");
+          btn.innerHTML = `${item.mod ? '<span class="v-dot"></span>' : ""}<span>${item.label}</span>`;
+          btn.addEventListener("click", () => {
+            container.querySelectorAll(".v-tool-chip").forEach((c) => c.setAttribute("aria-pressed", "false"));
+            btn.setAttribute("aria-pressed", "true");
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function applyLanguage(lang) {
+        currentLang = lang;
+        document.documentElement.lang = lang;
+        document.querySelectorAll(".lang-toggle button").forEach((btn) => {
+          btn.setAttribute("aria-pressed", btn.dataset.lang === lang ? "true" : "false");
+        });
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          const val = I18N[lang][key];
+          if (val !== undefined) {
+            if (val.includes("<br")) {
+              el.innerHTML = val;
+            } else {
+              el.textContent = val;
+            }
+          }
+        });
+        // Update Before/After label according to current state
+        const baBtn = document.getElementById("ba-toggle");
+        const baLabel = document.getElementById("ba-label");
+        baLabel.textContent = I18N[lang][baBtn.dataset.state === "original" ? "ba.original" : "ba.edited"];
+        renderTabContent();
+      }
+
+      // Language buttons
+      document.querySelectorAll(".lang-toggle button").forEach((btn) => {
+        btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
+      });
+
+      // Swatch click-to-copy
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const val = btn.getAttribute("data-copy");
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(val).catch(() => {});
+          }
+          showToast(`${I18N[currentLang]["toast.copied"]} ${val}`);
+        });
+      });
+
+      // Toast triggers
+      document.querySelectorAll("[data-toast-key]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.getAttribute("data-toast-key");
+          showToast(I18N[currentLang][key] || key);
+        });
+      });
+
+      // Component 1: Undo / Redo demo
+      const undoBtn = document.getElementById("demo-undo");
+      const redoBtn = document.getElementById("demo-redo");
+      const historyBadge = document.getElementById("demo-history-badge");
+      function updateHistory() {
+        historyBadge.textContent = `${historyIndex} / ${historyMax}`;
+        undoBtn.disabled = historyIndex <= 0;
+        redoBtn.disabled = historyIndex >= historyMax;
+      }
+      undoBtn.addEventListener("click", () => { if (historyIndex > 0) { historyIndex--; updateHistory(); } });
+      redoBtn.addEventListener("click", () => { if (historyIndex < historyMax) { historyIndex++; updateHistory(); } });
+      updateHistory();
+
+      // Component 2: 4-Tab bar
+      document.querySelectorAll("#demo-tabs .v-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll("#demo-tabs .v-tab").forEach((t) => t.setAttribute("aria-selected", "false"));
+          tab.setAttribute("aria-selected", "true");
+          activeTab = tab.dataset.tab;
+          renderTabContent();
+        });
+      });
+
+      // Component 3: Interactive Hairline Sliders (pointer drag + keyboard + double-click reset)
+      document.querySelectorAll("[data-slider]").forEach((wrap) => {
+        const min = Number(wrap.dataset.min);
+        const max = Number(wrap.dataset.max);
+        const def = Number(wrap.dataset.default || 0);
+        let value = Number(wrap.dataset.value);
+
+        const track = wrap.querySelector(".v-slider-track-area");
+        const fill = wrap.querySelector(".v-slider-fill");
+        const thumb = wrap.querySelector(".v-slider-thumb");
+        const readout = wrap.querySelector(".v-slider-val");
+        const dot = wrap.querySelector(".v-dot");
+
+        function pct(v) {
+          return ((v - min) / (max - min)) * 100;
+        }
+
+        function render() {
+          const p = pct(value);
+          const zeroP = pct(0);
+          thumb.style.left = `${p}%`;
+          const left = Math.min(p, zeroP);
+          const width = Math.abs(p - zeroP);
+          fill.style.left = `${left}%`;
+          fill.style.width = `${width}%`;
+          readout.textContent = value > 0 && min < 0 ? `+${value}` : `${value}`;
+          track.setAttribute("aria-valuenow", String(value));
+          dot.classList.toggle("v-dot--hidden", value === def);
+        }
+
+        function setFromClientX(clientX) {
+          const rect = track.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+          value = Math.round(min + ratio * (max - min));
+          render();
+        }
+
+        track.addEventListener("pointerdown", (e) => {
+          track.setPointerCapture(e.pointerId);
+          track.classList.add("is-dragging");
+          setFromClientX(e.clientX);
+        });
+
+        track.addEventListener("pointermove", (e) => {
+          if (!track.classList.contains("is-dragging")) return;
+          setFromClientX(e.clientX);
+        });
+
+        function stopDrag(e) {
+          if (!track.classList.contains("is-dragging")) return;
+          track.classList.remove("is-dragging");
+          if (track.hasPointerCapture(e.pointerId)) {
+            track.releasePointerCapture(e.pointerId);
+          }
+        }
+        track.addEventListener("pointerup", stopDrag);
+        track.addEventListener("pointercancel", stopDrag);
+
+        track.addEventListener("dblclick", () => {
+          value = def;
+          render();
+          showToast(I18N[currentLang]["toast.sliderReset"]);
+        });
+
+        track.addEventListener("keydown", (e) => {
+          const step = e.shiftKey ? 10 : 1;
+          if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+            e.preventDefault();
+            value = Math.min(max, value + step);
+            render();
+          } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+            e.preventDefault();
+            value = Math.max(min, value - step);
+            render();
+          } else if (e.key === "Home" || e.key === "0") {
+            e.preventDefault();
+            value = def;
+            render();
+          }
+        });
+
+        render();
+      });
+
+      // Component 4: Segmented strip
+      document.querySelectorAll("[data-segmented]").forEach((group) => {
+        const buttons = group.querySelectorAll(".v-seg-btn");
+        buttons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            buttons.forEach((b) => b.setAttribute("aria-pressed", "false"));
+            btn.setAttribute("aria-pressed", "true");
+          });
+        });
+      });
+
+      // Component 6: Masonry double-outline selection
+      const masonryTiles = document.querySelectorAll("#demo-masonry .v-tile");
+      const masonryCount = document.getElementById("masonry-count");
+      function updateMasonryCount() {
+        const selected = Array.from(masonryTiles).filter((t) => t.getAttribute("aria-pressed") === "true").length;
+        masonryCount.textContent = `${selected} / ${masonryTiles.length}`;
+      }
+      masonryTiles.forEach((tile) => {
+        tile.addEventListener("click", () => {
+          const next = tile.getAttribute("aria-pressed") !== "true";
+          tile.setAttribute("aria-pressed", next ? "true" : "false");
+          updateMasonryCount();
+        });
+      });
+      document.getElementById("masonry-clear").addEventListener("click", () => {
+        masonryTiles.forEach((t) => t.setAttribute("aria-pressed", "false"));
+        updateMasonryCount();
+      });
+      updateMasonryCount();
+
+      // Component 7: Before / After Overlay Pill (supports both click-toggle and hold)
+      const baBtn = document.getElementById("ba-toggle");
+      const baArtwork = document.getElementById("ba-artwork");
+      const baLabel = document.getElementById("ba-label");
+      let baHoldTimer = null;
+      let baHolding = false;
+
+      function setBaState(showOriginal) {
+        baBtn.dataset.state = showOriginal ? "original" : "edited";
+        baBtn.setAttribute("aria-pressed", showOriginal ? "true" : "false");
+        baArtwork.classList.toggle("is-graded", !showOriginal);
+        baLabel.textContent = I18N[currentLang][showOriginal ? "ba.original" : "ba.edited"];
+      }
+
+      baBtn.addEventListener("pointerdown", () => {
+        baHolding = false;
+        baHoldTimer = setTimeout(() => {
+          baHolding = true;
+          setBaState(true);
+        }, 180);
+      });
+
+      function endBaPress() {
+        clearTimeout(baHoldTimer);
+        if (baHolding) {
+          setBaState(false);
+          baHolding = false;
+        }
+      }
+
+      baBtn.addEventListener("pointerup", endBaPress);
+      baBtn.addEventListener("pointerleave", endBaPress);
+      baBtn.addEventListener("click", () => {
+        if (baHolding) return;
+        setBaState(baBtn.dataset.state !== "original");
+      });
+
+      // Initialize Spanish default
+      applyLanguage("es");
+    })();
+  </script>
+</body>
+</html>
