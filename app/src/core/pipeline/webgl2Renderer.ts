@@ -11,12 +11,18 @@ import {
 } from './geometry';
 import { applyStage5And6, hasStage5Or6 } from './stageFinish';
 import {
+  buildStageCacheKeys,
+  downsampleLut3D,
+  generateTileableGrainRgba,
+} from './gpuMathHelpers';
+import {
   REFERENCE_LONG_EDGE_PX,
   type ImagePipelineRenderer,
   type LutPayload,
   type RenderBlobOutput,
   type RenderErrorCode,
   type RenderInput,
+  type RenderMode,
   type RenderOutput,
   type RenderSource,
   type RendererCapabilities,
@@ -47,6 +53,86 @@ void main() {
 }
 `;
 
+const FBO_VERTEX_SHADER_SOURCE = `#version 300 es
+precision highp float;
+
+out vec2 vUv;
+
+void main() {
+  vec2 pos = vec2(
+    float((gl_VertexID & 1) << 2) - 1.0,
+    float((gl_VertexID & 2) << 1) - 1.0
+  );
+  vUv = pos * 0.5 + 0.5;
+  gl_Position = vec4(pos, 0.0, 1.0);
+}
+`;
+
+const BLUR_FRAGMENT_SHADER_SOURCE = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform sampler2D uInputTex;
+uniform vec2 uTexelStep;
+
+void main() {
+  vec4 acc = texture(uInputTex, vUv) * 0.1632;
+  acc += (texture(uInputTex, clamp(vUv + uTexelStep * 1.0, 0.0, 1.0))
+        + texture(uInputTex, clamp(vUv - uTexelStep * 1.0, 0.0, 1.0))) * 0.1516;
+  acc += (texture(uInputTex, clamp(vUv + uTexelStep * 2.0, 0.0, 1.0))
+        + texture(uInputTex, clamp(vUv - uTexelStep * 2.0, 0.0, 1.0))) * 0.1220;
+  acc += (texture(uInputTex, clamp(vUv + uTexelStep * 3.0, 0.0, 1.0))
+        + texture(uInputTex, clamp(vUv - uTexelStep * 3.0, 0.0, 1.0))) * 0.0846;
+  acc += (texture(uInputTex, clamp(vUv + uTexelStep * 4.0, 0.0, 1.0))
+        + texture(uInputTex, clamp(vUv - uTexelStep * 4.0, 0.0, 1.0))) * 0.0602;
+  fragColor = acc;
+}
+`;
+
+const HALATION_FRAGMENT_SHADER_SOURCE = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform sampler2D uInputTex;
+uniform int uMode;
+uniform float uEvMult;
+uniform vec2 uTexelStep;
+
+const vec3 LUMA_WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
+
+float sampleHighlight(vec2 uv) {
+  vec3 rgb = clamp(texture(uInputTex, clamp(uv, 0.0, 1.0)).rgb * uEvMult, 0.0, 1.0);
+  float lum = dot(rgb, LUMA_WEIGHTS);
+  return smoothstep(0.50, 0.92, lum);
+}
+
+void main() {
+  float energy = 0.0;
+  if (uMode == 0) {
+    energy = sampleHighlight(vUv) * 0.1632;
+    energy += (sampleHighlight(vUv + uTexelStep * 1.0) + sampleHighlight(vUv - uTexelStep * 1.0)) * 0.1516;
+    energy += (sampleHighlight(vUv + uTexelStep * 2.0) + sampleHighlight(vUv - uTexelStep * 2.0)) * 0.1220;
+    energy += (sampleHighlight(vUv + uTexelStep * 3.0) + sampleHighlight(vUv - uTexelStep * 3.0)) * 0.0846;
+    energy += (sampleHighlight(vUv + uTexelStep * 4.0) + sampleHighlight(vUv - uTexelStep * 4.0)) * 0.0602;
+  } else {
+    energy = texture(uInputTex, vUv).r * 0.1632;
+    energy += (texture(uInputTex, clamp(vUv + uTexelStep * 1.0, 0.0, 1.0)).r
+             + texture(uInputTex, clamp(vUv - uTexelStep * 1.0, 0.0, 1.0)).r) * 0.1516;
+    energy += (texture(uInputTex, clamp(vUv + uTexelStep * 2.0, 0.0, 1.0)).r
+             + texture(uInputTex, clamp(vUv - uTexelStep * 2.0, 0.0, 1.0)).r) * 0.1220;
+    energy += (texture(uInputTex, clamp(vUv + uTexelStep * 3.0, 0.0, 1.0)).r
+             + texture(uInputTex, clamp(vUv - uTexelStep * 3.0, 0.0, 1.0)).r) * 0.0846;
+    energy += (texture(uInputTex, clamp(vUv + uTexelStep * 4.0, 0.0, 1.0)).r
+             + texture(uInputTex, clamp(vUv - uTexelStep * 4.0, 0.0, 1.0)).r) * 0.0602;
+  }
+  fragColor = vec4(energy, energy, energy, 1.0);
+}
+`;
+
 const FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
 
@@ -55,6 +141,9 @@ out vec4 fragColor;
 
 uniform sampler2D uSourceTex;
 uniform sampler2D uLutAtlasTex;
+uniform sampler2D uGrainTex;
+uniform sampler2D uOpticalTex;
+uniform sampler2D uHalationTex;
 
 uniform vec2 uResolution;
 uniform float uScaleFactor;
@@ -87,30 +176,14 @@ uniform vec3 uCbMidtones;
 uniform vec3 uCbHighlights;
 
 // Stage 4: Optical & analog film effects
-uniform float uBlur;
 uniform float uAberration;
 uniform float uHalationAmount;
-uniform float uHalationRadius;
 uniform float uGrainAmount;
 uniform float uGrainTexelBase;
 uniform int uGrainColor;
 uniform float uGrainSeed;
 
 const vec3 LUMA_WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
-
-float hash12(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
-
-float gaussianNoise(vec2 coord, float seedOffset) {
-  vec2 p = coord + vec2(seedOffset * 17.31, seedOffset * 41.17);
-  float n1 = hash12(p);
-  float n2 = hash12(p + vec2(127.1, 311.7));
-  float n3 = hash12(p + vec2(269.5, 183.3));
-  return ((n1 + n2 + n3) / 3.0 - 0.5) * 2.0;
-}
 
 vec3 sampleLutAtlas(vec3 color) {
   vec3 span = max(uLutDomainMax - uLutDomainMin, vec3(1e-5));
@@ -139,7 +212,7 @@ vec3 sampleLutAtlas(vec3 color) {
 }
 
 vec4 sampleAberrated(vec2 uv) {
-  vec4 center = texture(uSourceTex, clamp(uv, vec2(0.0), vec2(1.0)));
+  vec4 center = texture(uOpticalTex, clamp(uv, vec2(0.0), vec2(1.0)));
   if (uAberration <= 0.001) {
     return center;
   }
@@ -153,42 +226,9 @@ vec4 sampleAberrated(vec2 uv) {
   float shiftPx = (uAberration / 100.0) * 18.0 * uScaleFactor * dist;
   vec2 offset = (fromCenter / dist) * (shiftPx / uResolution);
 
-  float r = texture(uSourceTex, clamp(uv + offset, vec2(0.0), vec2(1.0))).r;
-  float b = texture(uSourceTex, clamp(uv - offset, vec2(0.0), vec2(1.0))).b;
+  float r = texture(uOpticalTex, clamp(uv + offset, vec2(0.0), vec2(1.0))).r;
+  float b = texture(uOpticalTex, clamp(uv - offset, vec2(0.0), vec2(1.0))).b;
   return vec4(r, center.g, b, center.a);
-}
-
-vec4 sampleOpticalBase(vec2 uv) {
-  if (uBlur <= 0.001) {
-    return sampleAberrated(uv);
-  }
-
-  float radiusPx = (uBlur / 100.0) * 15.0 * uScaleFactor;
-  vec2 texel = radiusPx / uResolution;
-
-  // Dual-ring 17-tap optical disk kernel for lush dreamy film blur
-  vec4 acc = sampleAberrated(uv) * 0.16;
-  float innerWeight = 0.44 / 8.0;
-  float outerWeight = 0.40 / 8.0;
-
-  acc += sampleAberrated(uv + vec2( 1.0,  0.0) * texel * 0.5) * innerWeight;
-  acc += sampleAberrated(uv + vec2(-1.0,  0.0) * texel * 0.5) * innerWeight;
-  acc += sampleAberrated(uv + vec2( 0.0,  1.0) * texel * 0.5) * innerWeight;
-  acc += sampleAberrated(uv + vec2( 0.0, -1.0) * texel * 0.5) * innerWeight;
-  acc += sampleAberrated(uv + vec2( 0.7071,  0.7071) * texel * 0.5) * innerWeight;
-  acc += sampleAberrated(uv + vec2(-0.7071,  0.7071) * texel * 0.5) * innerWeight;
-  acc += sampleAberrated(uv + vec2( 0.7071, -0.7071) * texel * 0.5) * innerWeight;
-  acc += sampleAberrated(uv + vec2(-0.7071, -0.7071) * texel * 0.5) * innerWeight;
-
-  acc += sampleAberrated(uv + vec2( 1.0,  0.0) * texel) * outerWeight;
-  acc += sampleAberrated(uv + vec2(-1.0,  0.0) * texel) * outerWeight;
-  acc += sampleAberrated(uv + vec2( 0.0,  1.0) * texel) * outerWeight;
-  acc += sampleAberrated(uv + vec2( 0.0, -1.0) * texel) * outerWeight;
-  acc += sampleAberrated(uv + vec2( 0.7071,  0.7071) * texel) * outerWeight;
-  acc += sampleAberrated(uv + vec2(-0.7071,  0.7071) * texel) * outerWeight;
-  acc += sampleAberrated(uv + vec2( 0.7071, -0.7071) * texel) * outerWeight;
-  acc += sampleAberrated(uv + vec2(-0.7071, -0.7071) * texel) * outerWeight;
-  return acc;
 }
 
 vec3 applyLutAndTone(vec3 rgb) {
@@ -254,44 +294,13 @@ vec3 applyLutAndTone(vec3 rgb) {
   return color;
 }
 
-vec3 computeWarmHalation(vec2 uv) {
-  float amount = clamp(uHalationAmount / 100.0, 0.0, 1.0);
-  float haloRadiusPx = (6.0 + clamp(uHalationRadius, 0.0, 1.0) * 36.0) * uScaleFactor;
-  vec2 innerStep = (haloRadiusPx * 0.45) / uResolution;
-  vec2 outerStep = haloRadiusPx / uResolution;
-
-  float evMult = abs(uExposure) > 0.001 ? pow(2.0, (uExposure / 100.0) * 2.4) : 1.0;
-
-  float bloom = 0.0;
-  float totalWeight = 0.0;
-
-  // Two concentric 8-tap rings for organic highlight scatter
-  for (int i = 0; i < 8; i++) {
-    float angle = float(i) * 0.78539816339;
-    vec2 dir = vec2(cos(angle), sin(angle));
-
-    vec3 innerRgb = texture(uSourceTex, clamp(uv + dir * innerStep, vec2(0.0), vec2(1.0))).rgb * evMult;
-    float innerLuma = dot(clamp(innerRgb, 0.0, 1.0), LUMA_WEIGHTS);
-    bloom += smoothstep(0.50, 0.92, innerLuma) * 1.35;
-    totalWeight += 1.35;
-
-    vec3 outerRgb = texture(uSourceTex, clamp(uv + dir * outerStep, vec2(0.0), vec2(1.0))).rgb * evMult;
-    float outerLuma = dot(clamp(outerRgb, 0.0, 1.0), LUMA_WEIGHTS);
-    bloom += smoothstep(0.50, 0.92, outerLuma) * 0.70;
-    totalWeight += 0.70;
-  }
-
-  float energy = (bloom / max(totalWeight, 1e-5)) * amount * 1.45;
-  return vec3(1.0, 0.24, 0.05) * energy;
-}
-
 void main() {
   if (uBypassEdits == 1) {
     fragColor = texture(uSourceTex, vUv);
     return;
   }
 
-  vec4 sampled = sampleOpticalBase(vUv);
+  vec4 sampled = sampleAberrated(vUv);
   vec3 color = sampled.rgb;
 
   // Stage 3g: 5-tap Unsharp Mask sharpening scaled by resolution
@@ -309,9 +318,10 @@ void main() {
   // Stage 2 (3D LUT) + Stage 3 (Tonal & color adjustments)
   color = applyLutAndTone(color);
 
-  // Stage 4: Warm film halation glow around strong highlights
+  // Stage 4: Warm film halation glow from cached 1/4-res downsample pyramid
   if (uHalationAmount > 0.001) {
-    vec3 glow = computeWarmHalation(vUv);
+    float hEnergy = texture(uHalationTex, vUv).r * clamp(uHalationAmount / 100.0, 0.0, 1.0) * 1.45;
+    vec3 glow = vec3(1.0, 0.24, 0.05) * hEnergy;
     color = clamp(color + glow * (1.0 - color * 0.28), 0.0, 1.0);
   }
 
@@ -328,27 +338,26 @@ void main() {
     }
   }
 
-  // Stage 4: Resolution-invariant deterministic procedural film grain
+  // Stage 4: Resolution-invariant film grain via precomputed tileable texture
   if (uGrainAmount > 0.001) {
     float grainPx = max(0.5, uGrainTexelBase * uScaleFactor);
     vec2 grainCoord = floor((vUv * uResolution) / grainPx);
+    vec2 grainUv = (grainCoord + vec2(uGrainSeed * 17.31, uGrainSeed * 41.17)) / 256.0;
+    vec4 gSample = (texture(uGrainTex, grainUv) - 0.5) * 2.0;
+
     float lum = dot(color, LUMA_WEIGHTS);
     float midWeight = 0.45 + 0.55 * (1.0 - abs(2.0 * lum - 1.0));
     float amp = (uGrainAmount / 100.0) * 0.44 * midWeight;
 
-    float gBase = gaussianNoise(grainCoord, uGrainSeed);
     if (uGrainColor == 1) {
-      float gR = gaussianNoise(grainCoord + vec2(37.0, 11.0), uGrainSeed + 1.13);
-      float gG = gaussianNoise(grainCoord + vec2(73.0, 29.0), uGrainSeed + 2.27);
-      float gB = gaussianNoise(grainCoord + vec2(19.0, 83.0), uGrainSeed + 3.41);
       vec3 dyeNoise = vec3(
-        gBase * 0.7 + gR * 0.3,
-        gBase * 0.7 + gG * 0.3,
-        gBase * 0.7 + gB * 0.3
+        gSample.r * 0.7 + gSample.g * 0.3,
+        gSample.r * 0.7 + gSample.b * 0.3,
+        gSample.r * 0.7 + gSample.a * 0.3
       );
       color = clamp(color + dyeNoise * amp, 0.0, 1.0);
     } else {
-      color = clamp(color + vec3(gBase * amp), 0.0, 1.0);
+      color = clamp(color + vec3(gSample.r * amp), 0.0, 1.0);
     }
   }
 
@@ -359,6 +368,9 @@ void main() {
 interface UniformLocations {
   uSourceTex: WebGLUniformLocation | null;
   uLutAtlasTex: WebGLUniformLocation | null;
+  uGrainTex: WebGLUniformLocation | null;
+  uOpticalTex: WebGLUniformLocation | null;
+  uHalationTex: WebGLUniformLocation | null;
   uResolution: WebGLUniformLocation | null;
   uScaleFactor: WebGLUniformLocation | null;
   uBypassEdits: WebGLUniformLocation | null;
@@ -382,21 +394,39 @@ interface UniformLocations {
   uCbShadows: WebGLUniformLocation | null;
   uCbMidtones: WebGLUniformLocation | null;
   uCbHighlights: WebGLUniformLocation | null;
-  uBlur: WebGLUniformLocation | null;
   uAberration: WebGLUniformLocation | null;
   uHalationAmount: WebGLUniformLocation | null;
-  uHalationRadius: WebGLUniformLocation | null;
   uGrainAmount: WebGLUniformLocation | null;
   uGrainTexelBase: WebGLUniformLocation | null;
   uGrainColor: WebGLUniformLocation | null;
   uGrainSeed: WebGLUniformLocation | null;
 }
 
+interface BlurUniformLocations {
+  uInputTex: WebGLUniformLocation | null;
+  uTexelStep: WebGLUniformLocation | null;
+}
+
+interface HalationUniformLocations {
+  uInputTex: WebGLUniformLocation | null;
+  uMode: WebGLUniformLocation | null;
+  uEvMult: WebGLUniformLocation | null;
+  uTexelStep: WebGLUniformLocation | null;
+}
+
 interface CachedLutState {
   id: string;
-  size: number;
+  sourceSize: number;
+  effectiveSize: number;
   dataRef: Float32Array;
   atlas: Lut2DAtlas;
+}
+
+interface FboTarget {
+  fbo: WebGLFramebuffer;
+  tex: WebGLTexture;
+  width: number;
+  height: number;
 }
 
 const renderSourceIds = new WeakMap<RenderSource, number>();
@@ -489,9 +519,13 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
   return shader;
 }
 
-function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
-  const vert = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER_SOURCE);
-  const frag = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SOURCE);
+function linkProgram(
+  gl: WebGL2RenderingContext,
+  vertexSource: string,
+  fragmentSource: string,
+): WebGLProgram {
+  const vert = compileShader(gl, gl.VERTEX_SHADER, vertexSource);
+  const frag = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
   const program = gl.createProgram();
   if (!program) {
     gl.deleteShader(vert);
@@ -531,10 +565,19 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
   private readonly glCanvas: SurfaceCanvas;
   private readonly gl: WebGL2RenderingContext;
   private readonly program: WebGLProgram;
+  private readonly blurProgram: WebGLProgram;
+  private readonly halationProgram: WebGLProgram;
   private readonly vao: WebGLVertexArrayObject | null;
   private readonly sourceTexture: WebGLTexture;
   private readonly lutTexture: WebGLTexture;
+  private readonly grainTexture: WebGLTexture;
+  private readonly blurTargetA: FboTarget;
+  private readonly blurTargetB: FboTarget;
+  private readonly halationTargetA: FboTarget;
+  private readonly halationTargetB: FboTarget;
   private readonly uniforms: UniformLocations;
+  private readonly blurUniforms: BlurUniformLocations;
+  private readonly halationUniforms: HalationUniformLocations;
 
   private cachedLut: CachedLutState | null = null;
   private cachedStage1Canvas: SurfaceCanvas | null = null;
@@ -542,6 +585,8 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
   private cachedStage1Height = 0;
   private cachedGeometryKey: string | null = null;
   private cachedSourceTexKey: string | null = null;
+  private cachedBlurKey: string | null = null;
+  private cachedHalationKey: string | null = null;
   private stageCompCanvas: SurfaceCanvas | null = null;
   private contextLost = false;
   private disposed = false;
@@ -551,6 +596,8 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     this.contextLost = true;
     this.cachedGeometryKey = null;
     this.cachedSourceTexKey = null;
+    this.cachedBlurKey = null;
+    this.cachedHalationKey = null;
     this.cachedLut = null;
   };
 
@@ -593,20 +640,48 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       supportsOffscreenCanvas: typeof OffscreenCanvas !== 'undefined',
     };
 
-    this.program = createProgram(this.gl);
+    this.program = linkProgram(this.gl, VERTEX_SHADER_SOURCE, FRAGMENT_SHADER_SOURCE);
+    this.blurProgram = linkProgram(this.gl, FBO_VERTEX_SHADER_SOURCE, BLUR_FRAGMENT_SHADER_SOURCE);
+    this.halationProgram = linkProgram(
+      this.gl,
+      FBO_VERTEX_SHADER_SOURCE,
+      HALATION_FRAGMENT_SHADER_SOURCE,
+    );
     this.vao = this.gl.createVertexArray();
 
     const srcTex = this.gl.createTexture();
     const lutTex = this.gl.createTexture();
-    if (!srcTex || !lutTex) {
+    const grainTex = this.gl.createTexture();
+    if (!srcTex || !lutTex || !grainTex) {
       this.dispose();
       throw new PipelineRenderError('UNKNOWN', 'Failed to allocate WebGL2 textures.');
     }
     this.sourceTexture = srcTex;
     this.lutTexture = lutTex;
+    this.grainTexture = grainTex;
 
     this.configureTexture(this.sourceTexture);
     this.configureTexture(this.lutTexture);
+
+    // Precompute 256x256 tileable Gaussian film grain tile once (1 fetch/pixel in main shader).
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.grainTexture);
+    this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_S, this.gl.REPEAT);
+    this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_T, this.gl.REPEAT);
+    this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MIN_FILTER, this.gl.NEAREST);
+    this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MAG_FILTER, this.gl.NEAREST);
+    this.gl.pixelStorei(this.gl.UNPACK_ALIGNMENT, 1);
+    this.gl.pixelStorei(this.gl.UNPACK_FLIP_Y_WEBGL, 0);
+    this.gl.texImage2D(
+      this.gl.TEXTURE_2D,
+      0,
+      this.gl.RGBA,
+      256,
+      256,
+      0,
+      this.gl.RGBA,
+      this.gl.UNSIGNED_BYTE,
+      generateTileableGrainRgba(256),
+    );
 
     // Seed 1x1 neutral LUT texture so sampler2D binding is always complete.
     this.gl.bindTexture(this.gl.TEXTURE_2D, this.lutTexture);
@@ -622,9 +697,17 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       new Uint8Array([0, 0, 0, 255]),
     );
 
+    this.blurTargetA = this.createFboTarget();
+    this.blurTargetB = this.createFboTarget();
+    this.halationTargetA = this.createFboTarget();
+    this.halationTargetB = this.createFboTarget();
+
     this.uniforms = {
       uSourceTex: this.gl.getUniformLocation(this.program, 'uSourceTex'),
       uLutAtlasTex: this.gl.getUniformLocation(this.program, 'uLutAtlasTex'),
+      uGrainTex: this.gl.getUniformLocation(this.program, 'uGrainTex'),
+      uOpticalTex: this.gl.getUniformLocation(this.program, 'uOpticalTex'),
+      uHalationTex: this.gl.getUniformLocation(this.program, 'uHalationTex'),
       uResolution: this.gl.getUniformLocation(this.program, 'uResolution'),
       uScaleFactor: this.gl.getUniformLocation(this.program, 'uScaleFactor'),
       uBypassEdits: this.gl.getUniformLocation(this.program, 'uBypassEdits'),
@@ -648,15 +731,78 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       uCbShadows: this.gl.getUniformLocation(this.program, 'uCbShadows'),
       uCbMidtones: this.gl.getUniformLocation(this.program, 'uCbMidtones'),
       uCbHighlights: this.gl.getUniformLocation(this.program, 'uCbHighlights'),
-      uBlur: this.gl.getUniformLocation(this.program, 'uBlur'),
       uAberration: this.gl.getUniformLocation(this.program, 'uAberration'),
       uHalationAmount: this.gl.getUniformLocation(this.program, 'uHalationAmount'),
-      uHalationRadius: this.gl.getUniformLocation(this.program, 'uHalationRadius'),
       uGrainAmount: this.gl.getUniformLocation(this.program, 'uGrainAmount'),
       uGrainTexelBase: this.gl.getUniformLocation(this.program, 'uGrainTexelBase'),
       uGrainColor: this.gl.getUniformLocation(this.program, 'uGrainColor'),
       uGrainSeed: this.gl.getUniformLocation(this.program, 'uGrainSeed'),
     };
+
+    this.blurUniforms = {
+      uInputTex: this.gl.getUniformLocation(this.blurProgram, 'uInputTex'),
+      uTexelStep: this.gl.getUniformLocation(this.blurProgram, 'uTexelStep'),
+    };
+
+    this.halationUniforms = {
+      uInputTex: this.gl.getUniformLocation(this.halationProgram, 'uInputTex'),
+      uMode: this.gl.getUniformLocation(this.halationProgram, 'uMode'),
+      uEvMult: this.gl.getUniformLocation(this.halationProgram, 'uEvMult'),
+      uTexelStep: this.gl.getUniformLocation(this.halationProgram, 'uTexelStep'),
+    };
+  }
+
+  private createFboTarget(): FboTarget {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    const fbo = gl.createFramebuffer();
+    if (!tex || !fbo) {
+      throw new PipelineRenderError('UNKNOWN', 'Failed to allocate WebGL2 FBO target.');
+    }
+    this.configureTexture(tex);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array([0, 0, 0, 255]),
+    );
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fbo, tex, width: 1, height: 1 };
+  }
+
+  private resizeFboTarget(target: FboTarget, width: number, height: number): void {
+    const safeW = Math.max(1, Math.round(width));
+    const safeH = Math.max(1, Math.round(height));
+    if (target.width === safeW && target.height === safeH) {
+      return;
+    }
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, target.tex);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA8,
+      safeW,
+      safeH,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      null,
+    );
+    target.width = safeW;
+    target.height = safeH;
+  }
+
+  private deleteFboTarget(target: FboTarget): void {
+    this.gl.deleteFramebuffer(target.fbo);
+    this.gl.deleteTexture(target.tex);
   }
 
   private configureTexture(texture: WebGLTexture): void {
@@ -668,22 +814,25 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   }
 
-  private ensureLutUploaded(lut: LutPayload): Lut2DAtlas {
+  private ensureLutUploaded(lut: LutPayload, mode: RenderMode): Lut2DAtlas {
+    const effectiveSize = mode === 'preview' && lut.size > 33 ? 33 : lut.size;
     if (
       this.cachedLut &&
       this.cachedLut.id === lut.id &&
-      this.cachedLut.size === lut.size &&
+      this.cachedLut.sourceSize === lut.size &&
+      this.cachedLut.effectiveSize === effectiveSize &&
       this.cachedLut.dataRef === lut.data
     ) {
       return this.cachedLut.atlas;
     }
 
+    const effectiveLut = effectiveSize < lut.size ? downsampleLut3D(lut, effectiveSize) : lut;
     const atlas = packLutTo2DAtlas({
-      title: lut.id,
-      size: lut.size,
-      domainMin: lut.domainMin,
-      domainMax: lut.domainMax,
-      data: lut.data,
+      title: effectiveLut.id,
+      size: effectiveLut.size,
+      domainMin: effectiveLut.domainMin,
+      domainMax: effectiveLut.domainMax,
+      data: effectiveLut.data,
     });
 
     const gl = this.gl;
@@ -705,7 +854,8 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
 
     this.cachedLut = {
       id: lut.id,
-      size: lut.size,
+      sourceSize: lut.size,
+      effectiveSize,
       dataRef: lut.data,
       atlas,
     };
@@ -741,11 +891,95 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     return this.createCanvas(safeW, safeH);
   }
 
+  private runSeparableBlurFbo(width: number, height: number, blurAmount: number, scaleFactor: number): void {
+    const gl = this.gl;
+    const blurW = Math.max(1, Math.round(width * 0.5));
+    const blurH = Math.max(1, Math.round(height * 0.5));
+    this.resizeFboTarget(this.blurTargetA, blurW, blurH);
+    this.resizeFboTarget(this.blurTargetB, blurW, blurH);
+
+    // Offset across 4 taps so radius spans the optical blur width at 1/2 res.
+    const radiusHalfPx = (blurAmount / 100) * 15 * scaleFactor * 0.5;
+    const stepFrac = radiusHalfPx / 4;
+
+    gl.useProgram(this.blurProgram);
+    if (this.vao) {
+      gl.bindVertexArray(this.vao);
+    }
+    gl.viewport(0, 0, blurW, blurH);
+
+    // Pass H: sourceTexture -> blurTargetA
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.blurTargetA.fbo);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.sourceTexture);
+    gl.uniform1i(this.blurUniforms.uInputTex, 0);
+    gl.uniform2f(this.blurUniforms.uTexelStep, stepFrac / blurW, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Pass V: blurTargetA.tex -> blurTargetB
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.blurTargetB.fbo);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.blurTargetA.tex);
+    gl.uniform1i(this.blurUniforms.uInputTex, 0);
+    gl.uniform2f(this.blurUniforms.uTexelStep, 0, stepFrac / blurH);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  private runHalationPyramidFbo(
+    width: number,
+    height: number,
+    exposure: number,
+    radius: number,
+    scaleFactor: number,
+  ): void {
+    const gl = this.gl;
+    const haloW = Math.max(1, Math.round(width * 0.25));
+    const haloH = Math.max(1, Math.round(height * 0.25));
+    this.resizeFboTarget(this.halationTargetA, haloW, haloH);
+    this.resizeFboTarget(this.halationTargetB, haloW, haloH);
+
+    const haloRadiusQuarterPx = (6.0 + Math.max(0, Math.min(1, radius)) * 36.0) * scaleFactor * 0.25;
+    const stepFrac = haloRadiusQuarterPx / 3.5;
+    const evMult = Math.abs(exposure) > 0.001 ? Math.pow(2.0, (exposure / 100.0) * 2.4) : 1.0;
+
+    gl.useProgram(this.halationProgram);
+    if (this.vao) {
+      gl.bindVertexArray(this.vao);
+    }
+    gl.viewport(0, 0, haloW, haloH);
+
+    // Pass H: extract highlights + horizontal scatter -> halationTargetA
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.halationTargetA.fbo);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.sourceTexture);
+    gl.uniform1i(this.halationUniforms.uInputTex, 0);
+    gl.uniform1i(this.halationUniforms.uMode, 0);
+    gl.uniform1f(this.halationUniforms.uEvMult, evMult);
+    gl.uniform2f(this.halationUniforms.uTexelStep, stepFrac / haloW, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Pass V: vertical scatter -> halationTargetB
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.halationTargetB.fbo);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.halationTargetA.tex);
+    gl.uniform1i(this.halationUniforms.uInputTex, 0);
+    gl.uniform1i(this.halationUniforms.uMode, 1);
+    gl.uniform1f(this.halationUniforms.uEvMult, 1.0);
+    gl.uniform2f(this.halationUniforms.uTexelStep, 0, stepFrac / haloH);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
   private executePipeline(input: RenderInput): {
     canvas: SurfaceCanvas;
     width: number;
     height: number;
     geometryDirty: boolean;
+    blurPasses: number;
+    halationPasses: number;
   } {
     this.assertReady();
 
@@ -753,6 +987,7 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
 
     // Stage 1: Geometry (crop, rotate90, straighten, flip, maxDimension) — cached across slider ticks.
     const geometryKey = buildGeometryCacheKey(input);
+    const cacheKeys = buildStageCacheKeys(input, geometryKey);
     const geometryDirty =
       geometryKey !== this.cachedGeometryKey || this.cachedStage1Canvas === null;
 
@@ -773,6 +1008,8 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       this.cachedStage1Height = geo.layout.height;
       this.cachedGeometryKey = geometryKey;
       this.cachedSourceTexKey = null;
+      this.cachedBlurKey = null;
+      this.cachedHalationKey = null;
     }
 
     const width = this.cachedStage1Width;
@@ -781,7 +1018,14 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
 
     // Fast path for Before/After comparison: geometry only, zero shader passes.
     if (input.bypassEdits) {
-      return { canvas: stage1Canvas, width, height, geometryDirty };
+      return {
+        canvas: stage1Canvas,
+        width,
+        height,
+        geometryDirty,
+        blurPasses: 0,
+        halationPasses: 0,
+      };
     }
 
     if (
@@ -802,12 +1046,6 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       this.glCanvas.height = height;
     }
 
-    gl.viewport(0, 0, width, height);
-    gl.useProgram(this.program);
-    if (this.vao) {
-      gl.bindVertexArray(this.vao);
-    }
-
     // Bind & upload Stage 1 texture only when geometry/source changed.
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.sourceTexture);
@@ -822,13 +1060,64 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
         stage1Canvas as TexImageSource,
       );
       this.cachedSourceTexKey = geometryKey;
+      this.cachedBlurKey = null;
+      this.cachedHalationKey = null;
     }
 
     const edit = input.edit;
     const scaleFactor = Math.max(width, height) / REFERENCE_LONG_EDGE_PX;
 
+    let blurPasses = 0;
+    if (cacheKeys.blurKey !== null) {
+      if (cacheKeys.blurKey !== this.cachedBlurKey) {
+        this.runSeparableBlurFbo(width, height, edit.effects.blur, scaleFactor);
+        this.cachedBlurKey = cacheKeys.blurKey;
+        blurPasses = 2;
+      }
+    }
+
+    let halationPasses = 0;
+    if (cacheKeys.halationKey !== null) {
+      if (cacheKeys.halationKey !== this.cachedHalationKey) {
+        this.runHalationPyramidFbo(
+          width,
+          height,
+          edit.adjust.exposure,
+          edit.effects.halation.radius,
+          scaleFactor,
+        );
+        this.cachedHalationKey = cacheKeys.halationKey;
+        halationPasses = 2;
+      }
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(this.program);
+    if (this.vao) {
+      gl.bindVertexArray(this.vao);
+    }
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.sourceTexture);
+
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.grainTexture);
+
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(
+      gl.TEXTURE_2D,
+      cacheKeys.blurKey !== null ? this.blurTargetB.tex : this.sourceTexture,
+    );
+
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, this.halationTargetB.tex);
+
     gl.uniform1i(this.uniforms.uSourceTex, 0);
     gl.uniform1i(this.uniforms.uLutAtlasTex, 1);
+    gl.uniform1i(this.uniforms.uGrainTex, 2);
+    gl.uniform1i(this.uniforms.uOpticalTex, 3);
+    gl.uniform1i(this.uniforms.uHalationTex, 4);
     gl.uniform2f(this.uniforms.uResolution, width, height);
     gl.uniform1f(this.uniforms.uScaleFactor, scaleFactor);
     gl.uniform1i(this.uniforms.uBypassEdits, 0);
@@ -841,7 +1130,7 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       edit.filter.intensity > 0;
 
     if (lutActive && input.lut) {
-      const atlas = this.ensureLutUploaded(input.lut);
+      const atlas = this.ensureLutUploaded(input.lut, input.mode);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.lutTexture);
       gl.uniform1i(this.uniforms.uHasLut, 1);
@@ -892,12 +1181,10 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
 
     input.onProgress?.({ stage: 'effects', progress: 0.65 });
 
-    // Stage 4: Optical & analog effects
+    // Stage 4: Optical & analog effects (blur & halation pyramid already bound via FBOs)
     const fx = edit.effects;
-    gl.uniform1f(this.uniforms.uBlur, fx.blur);
     gl.uniform1f(this.uniforms.uAberration, fx.aberration);
     gl.uniform1f(this.uniforms.uHalationAmount, fx.halation.amount);
-    gl.uniform1f(this.uniforms.uHalationRadius, fx.halation.radius);
     gl.uniform1f(this.uniforms.uGrainAmount, fx.grain.amount);
     gl.uniform1f(this.uniforms.uGrainTexelBase, grainSizeToBaseTexels(fx.grain.size));
     gl.uniform1i(this.uniforms.uGrainColor, fx.grain.color ? 1 : 0);
@@ -934,10 +1221,10 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
         },
       );
 
-      return { ...finished, geometryDirty };
+      return { ...finished, geometryDirty, blurPasses, halationPasses };
     }
 
-    return { canvas: this.glCanvas, width, height, geometryDirty };
+    return { canvas: this.glCanvas, width, height, geometryDirty, blurPasses, halationPasses };
   }
 
   async render(input: RenderInput): Promise<RenderOutput> {
@@ -947,7 +1234,7 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     const isPreview = input.mode === 'preview';
     let passes = result.geometryDirty ? 1 : 0; // Stage 1 geometry 2D (0 on cache hit)
     if (!input.bypassEdits) {
-      passes += 1; // WebGL2 shader pass
+      passes += 1 + result.blurPasses + result.halationPasses;
       if (hasStage5Or6(input.edit.effects, input.edit.finish)) {
         passes += 1; // GL -> 2D compositing copy
         if (input.edit.effects.lightLeak.id && input.edit.effects.lightLeak.intensity > 0) passes += 1;
@@ -964,8 +1251,13 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       2 + // Stage 1 + glCanvas
       (hasStage5Or6(input.edit.effects, input.edit.finish) && input.edit.finish.frame.id ? 1 : 0) +
       (this.outputCanvas ? 1 : 0);
+    const fboBytes =
+      (this.blurTargetA.width * this.blurTargetA.height * 2 +
+        this.halationTargetA.width * this.halationTargetA.height * 2 +
+        256 * 256) *
+      4;
     const lutBytes = this.cachedLut ? this.cachedLut.atlas.width * this.cachedLut.atlas.height * 4 : 0;
-    const estGpuMemMB = (basePxBytes * fbCount + lutBytes) / (1024 * 1024);
+    const estGpuMemMB = (basePxBytes * fbCount + fboBytes + lutBytes) / (1024 * 1024);
 
     if (this.outputCanvas) {
       if (this.outputCanvas.width !== result.width || this.outputCanvas.height !== result.height) {
@@ -1063,7 +1355,14 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     if (!this.gl.isContextLost()) {
       this.gl.deleteTexture(this.sourceTexture);
       this.gl.deleteTexture(this.lutTexture);
+      this.gl.deleteTexture(this.grainTexture);
+      this.deleteFboTarget(this.blurTargetA);
+      this.deleteFboTarget(this.blurTargetB);
+      this.deleteFboTarget(this.halationTargetA);
+      this.deleteFboTarget(this.halationTargetB);
       this.gl.deleteProgram(this.program);
+      this.gl.deleteProgram(this.blurProgram);
+      this.gl.deleteProgram(this.halationProgram);
       if (this.vao) {
         this.gl.deleteVertexArray(this.vao);
       }
@@ -1072,6 +1371,8 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     this.cachedLut = null;
     this.cachedGeometryKey = null;
     this.cachedSourceTexKey = null;
+    this.cachedBlurKey = null;
+    this.cachedHalationKey = null;
     if (this.cachedStage1Canvas) {
       this.cachedStage1Canvas.width = 1;
       this.cachedStage1Canvas.height = 1;
