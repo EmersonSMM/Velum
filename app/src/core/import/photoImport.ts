@@ -31,7 +31,9 @@ export const ACCEPT_IMAGE_ATTRIBUTE = [
 
 const MAX_PREVIEW_LONG_EDGE = 1600;
 const MAX_INTERACTIVE_PREVIEW_LONG_EDGE = 1024;
+const MAX_LIBRARY_THUMB_LONG_EDGE = 420;
 const PREVIEW_JPEG_QUALITY = 0.9;
+const LIBRARY_THUMB_JPEG_QUALITY = 0.82;
 
 interface DecodedImageResult {
   width: number;
@@ -42,6 +44,7 @@ interface DecodedImageResult {
   interactivePreviewBlob: Blob;
   interactivePreviewWidth: number;
   interactivePreviewHeight: number;
+  libraryThumbBlob: Blob;
 }
 
 /** Resolve a supported image MIME type from file.type or filename extension, or null if unsupported. */
@@ -128,6 +131,7 @@ async function renderPreviewBlob(
   source: CanvasImageSource,
   previewWidth: number,
   previewHeight: number,
+  quality: number = PREVIEW_JPEG_QUALITY,
 ): Promise<Blob | null> {
   if (typeof OffscreenCanvas !== 'undefined') {
     try {
@@ -141,7 +145,7 @@ async function renderPreviewBlob(
         ctx.drawImage(source, 0, 0, previewWidth, previewHeight);
         return await offscreen.convertToBlob({
           type: 'image/jpeg',
-          quality: PREVIEW_JPEG_QUALITY,
+          quality,
         });
       }
     } catch {
@@ -162,7 +166,7 @@ async function renderPreviewBlob(
       ctx.drawImage(source, 0, 0, previewWidth, previewHeight);
 
       return await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob((blob) => resolve(blob), 'image/jpeg', PREVIEW_JPEG_QUALITY);
+        canvas.toBlob((blob) => resolve(blob), 'image/jpeg', quality);
       });
     }
   }
@@ -210,6 +214,10 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
           previewWidth: interactivePreviewWidth,
           previewHeight: interactivePreviewHeight,
         } = computePreviewDimensions(width, height, MAX_INTERACTIVE_PREVIEW_LONG_EDGE);
+        const {
+          previewWidth: libThumbW,
+          previewHeight: libThumbH,
+        } = computePreviewDimensions(width, height, MAX_LIBRARY_THUMB_LONG_EDGE);
         const generated = await renderPreviewBlob(bitmap, previewWidth, previewHeight);
         if (generated) {
           const sameAsFull =
@@ -222,6 +230,16 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
                 interactivePreviewWidth,
                 interactivePreviewHeight,
               )) ?? generated);
+          const libSameAsInteractive =
+            libThumbW === interactivePreviewWidth && libThumbH === interactivePreviewHeight;
+          const libraryThumbBlob = libSameAsInteractive
+            ? interactiveGenerated
+            : ((await renderPreviewBlob(
+                bitmap,
+                libThumbW,
+                libThumbH,
+                LIBRARY_THUMB_JPEG_QUALITY,
+              )) ?? interactiveGenerated);
           return {
             width,
             height,
@@ -231,6 +249,7 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
             interactivePreviewBlob: interactiveGenerated,
             interactivePreviewWidth: sameAsFull ? previewWidth : interactivePreviewWidth,
             interactivePreviewHeight: sameAsFull ? previewHeight : interactivePreviewHeight,
+            libraryThumbBlob,
           };
         }
         return {
@@ -242,6 +261,7 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
           interactivePreviewBlob: file,
           interactivePreviewWidth: width,
           interactivePreviewHeight: height,
+          libraryThumbBlob: file,
         };
       }
     } catch {
@@ -268,6 +288,10 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
       previewWidth: interactivePreviewWidth,
       previewHeight: interactivePreviewHeight,
     } = computePreviewDimensions(width, height, MAX_INTERACTIVE_PREVIEW_LONG_EDGE);
+    const {
+      previewWidth: libThumbW,
+      previewHeight: libThumbH,
+    } = computePreviewDimensions(width, height, MAX_LIBRARY_THUMB_LONG_EDGE);
     const generated = await renderPreviewBlob(image, previewWidth, previewHeight);
     if (generated) {
       const sameAsFull =
@@ -280,6 +304,16 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
             interactivePreviewWidth,
             interactivePreviewHeight,
           )) ?? generated);
+      const libSameAsInteractive =
+        libThumbW === interactivePreviewWidth && libThumbH === interactivePreviewHeight;
+      const libraryThumbBlob = libSameAsInteractive
+        ? interactiveGenerated
+        : ((await renderPreviewBlob(
+            image,
+            libThumbW,
+            libThumbH,
+            LIBRARY_THUMB_JPEG_QUALITY,
+          )) ?? interactiveGenerated);
       return {
         width,
         height,
@@ -289,6 +323,7 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
         interactivePreviewBlob: interactiveGenerated,
         interactivePreviewWidth: sameAsFull ? previewWidth : interactivePreviewWidth,
         interactivePreviewHeight: sameAsFull ? previewHeight : interactivePreviewHeight,
+        libraryThumbBlob,
       };
     }
 
@@ -301,6 +336,7 @@ async function decodeAndGeneratePreview(file: File): Promise<DecodedImageResult>
       interactivePreviewBlob: file,
       interactivePreviewWidth: width,
       interactivePreviewHeight: height,
+      libraryThumbBlob: file,
     };
   } finally {
     cleanup();
@@ -347,6 +383,7 @@ export async function importPhotoFiles(files: FileList | File[]): Promise<VelumP
         interactivePreviewBlob: decoded.interactivePreviewBlob,
         interactivePreviewWidth: decoded.interactivePreviewWidth,
         interactivePreviewHeight: decoded.interactivePreviewHeight,
+        libraryThumbBlob: decoded.libraryThumbBlob,
         capturedAt,
         createdAt: timestamp,
         updatedAt: timestamp,

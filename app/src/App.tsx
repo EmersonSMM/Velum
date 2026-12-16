@@ -10,7 +10,13 @@ import { importPhotoFiles } from './core/import/photoImport';
 import { preloadEditTextures } from './core/overlays/textureLoader';
 import { isPerfDebugEnabled, perfMonitor } from './core/perf/perfMonitor';
 import { generateTestPhotoFile } from './core/perf/stressBenchmark';
-import { Canvas2DPipelineRenderer } from './core/pipeline/canvas2dRenderer';
+import { createPipelineRenderer } from './core/pipeline/createRenderer';
+import {
+  buildLibraryThumbSignature,
+  resolveCachedOrPersistedLibraryThumb,
+  selectLibraryBaseBlob,
+  shouldRunLibraryThumbWorker,
+} from './core/thumbnails/libraryThumbPolicy';
 import { evictPhotoThumbnails } from './core/thumbnails/presetThumbnailService';
 import {
   batchUpdatePhotoEdits,
@@ -26,6 +32,7 @@ import {
   putPreset,
   setKv,
   updatePhotoEdit,
+  updatePhotoLibraryThumb,
 } from './core/storage/db';
 import type {
   VelumCustomLutRecord,
@@ -152,8 +159,12 @@ export function App() {
     };
   }, []);
 
-  // Lazily render edited library thumbnails whenever modified photos change.
+  // Lazily render edited library thumbnails only when Library is visible (`editingPhotoId === null`).
   useEffect(() => {
+    if (!shouldRunLibraryThumbWorker({ editingPhotoId, route })) {
+      return;
+    }
+
     let cancelled = false;
     const cache = thumbCacheRef.current;
     const activeIds = new Set(photos.map((photo) => photo.id));
@@ -167,13 +178,18 @@ export function App() {
       }
     }
 
-    const toRender = photos.filter((photo) => {
-      if (!isEditModified(photo.edit)) {
-        return false;
+    const toRender: VelumPhotoRecord[] = [];
+    for (const photo of photos) {
+      const status = resolveCachedOrPersistedLibraryThumb(photo, cache.get(photo.id));
+      if (status === 'persisted-hit' && photo.renderedLibraryThumbBlob) {
+        cache.set(photo.id, {
+          signature: buildLibraryThumbSignature(photo),
+          url: URL.createObjectURL(photo.renderedLibraryThumbBlob),
+        });
+      } else if (status === 'needs-render') {
+        toRender.push(photo);
       }
-      const sig = `${photo.updatedAt}|${photo.edit.filter.id ?? ''}`;
-      return cache.get(photo.id)?.signature !== sig;
-    });
+    }
 
     const syncStateFromCache = () => {
       const next: Record<string, string> = {};
@@ -192,14 +208,20 @@ export function App() {
       return;
     }
 
+    const nextYield = (): Promise<void> =>
+      typeof requestAnimationFrame === 'function'
+        ? new Promise((resolve) => requestAnimationFrame(() => resolve()))
+        : Promise.resolve();
+
     const runRender = async () => {
-      const renderer = new Canvas2DPipelineRenderer();
+      const renderer = createPipelineRenderer();
       try {
         for (const photo of toRender) {
           if (cancelled) {
             return;
           }
-          const sig = `${photo.updatedAt}|${photo.edit.filter.id ?? ''}`;
+          const sig = buildLibraryThumbSignature(photo);
+          const baseBlob = selectLibraryBaseBlob(photo);
           let bitmap: ImageBitmap | null = null;
           let fallbackUrl: string | null = null;
 
@@ -209,12 +231,12 @@ export function App() {
             let height: number;
 
             if (typeof createImageBitmap === 'function') {
-              bitmap = await createImageBitmap(photo.previewBlob);
+              bitmap = await createImageBitmap(baseBlob);
               source = bitmap;
               width = bitmap.width;
               height = bitmap.height;
             } else {
-              fallbackUrl = URL.createObjectURL(photo.previewBlob);
+              fallbackUrl = URL.createObjectURL(baseBlob);
               const img = await new Promise<HTMLImageElement>((resolve, reject) => {
                 const el = new Image();
                 el.onload = () => resolve(el);
@@ -243,7 +265,7 @@ export function App() {
               },
               {
                 format: 'image/jpeg',
-                quality: 0.85,
+                quality: 0.84,
                 resolution: 'original',
               },
             );
@@ -259,14 +281,17 @@ export function App() {
             const nextUrl = URL.createObjectURL(result.blob);
             cache.set(photo.id, { signature: sig, url: nextUrl });
             syncStateFromCache();
+            void updatePhotoLibraryThumb(photo.id, result.blob, sig).catch(() => {});
           } catch {
-            // Skip failed thumbnail gracefully; Library falls back to previewBlob.
+            // Skip failed thumbnail gracefully; Library falls back to compact base blob.
           } finally {
             bitmap?.close();
             if (fallbackUrl) {
               URL.revokeObjectURL(fallbackUrl);
             }
           }
+
+          await nextYield();
         }
       } finally {
         renderer.dispose();
@@ -277,7 +302,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [photos, customLuts]);
+  }, [photos, customLuts, editingPhotoId, route]);
 
   const navigate = useCallback((next: Route) => {
     if (typeof window !== 'undefined') {

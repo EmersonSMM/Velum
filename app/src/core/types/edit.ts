@@ -285,6 +285,12 @@ export interface VelumPhotoRecord {
   interactivePreviewBlob?: Blob;
   interactivePreviewWidth?: number;
   interactivePreviewHeight?: number;
+  /** Compact unedited Library grid thumbnail (<= 420px long edge) generated once at import. */
+  libraryThumbBlob?: Blob;
+  /** Persisted edited Library thumbnail Blob so reloads skip re-rendering modified cards. */
+  renderedLibraryThumbBlob?: Blob;
+  /** Edit signature matching `renderedLibraryThumbBlob`. */
+  renderedLibraryThumbSig?: string;
   /** ISO-8601 capture timestamp from EXIF DateTimeOriginal, or null if absent. */
   capturedAt: string | null;
   /** ISO-8601 timestamp when imported into Velum. */

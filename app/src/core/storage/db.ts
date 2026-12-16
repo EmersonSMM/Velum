@@ -169,6 +169,28 @@ export async function updatePhotoEdit(
   return updated;
 }
 
+/**
+ * Persist a rendered edited Library thumbnail Blob without altering `updatedAt`
+ * so thumbnail signatures stay stable across reloads.
+ */
+export async function updatePhotoLibraryThumb(
+  id: string,
+  blob: Blob,
+  signature: string,
+): Promise<void> {
+  const db = await getVelumDB();
+  const tx = db.transaction('photos', 'readwrite');
+  const existing = await tx.store.get(id);
+  if (existing) {
+    await tx.store.put({
+      ...existing,
+      renderedLibraryThumbBlob: blob,
+      renderedLibraryThumbSig: signature,
+    });
+  }
+  await tx.done;
+}
+
 /** Atomically paste an edit document across multiple selected photos. */
 export async function batchUpdatePhotoEdits(
   ids: readonly string[],
