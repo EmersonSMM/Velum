@@ -1,7 +1,7 @@
 # Reporte de Auditoría Clean-Room y Marca — **Velum**
 
 > **Estado más reciente:** `PASS (0 findings)`  
-> **Última ejecución (UTC):** `2026-12-16T01:35:13.973Z`  
+> **Última ejecución (UTC):** `2026-12-16T01:39:57.949Z`  
 > **Script ejecutor:** [`scripts/brand-audit.mjs`](../scripts/brand-audit.mjs) (`node scripts/brand-audit.mjs --write-report`)
 
 ---
@@ -13,10 +13,10 @@
 | Métrica | Valor |
 |---|---|
 | **Estado CI** | `PASS (0 findings)` |
-| **Archivos escaneados (rutas + contenido)** | 168 (88 de texto/código/SVG/JSON/sourcemaps, 80 binarios verificados por ruta) |
+| **Archivos escaneados (rutas + contenido)** | 170 (90 de texto/código/SVG/JSON/sourcemaps, 80 binarios verificados por ruta) |
 | **Objetivos presentes auditados** | `.gitignore`, `README.md`, `analysis`, `app/dist`, `app/index.html`, `app/package.json`, `app/public`, `app/src`, `app/vite.config.ts`, `design`, `docs`, `scripts` |
 | **Objetivos opcionales ausentes** | Ninguno (todos los objetivos están presentes) |
-| **Commits Git inspeccionados** | 9 commit(s) inspected |
+| **Commits Git inspeccionados** | 12 commit(s) inspected |
 | **Reglas activas (decodificadas en memoria)** | 50 reglas totales (tokens de marca: 14, IDs de paquete/equipo: 5, dominios/esquemas: 15, cadenas EXIF: 1, nombres de packs de referencia: 15) |
 | **Blocklist privada local (`/analysis-private/`)** | Detectada y fusionada en tiempo de ejecución (no versionada) |
 
