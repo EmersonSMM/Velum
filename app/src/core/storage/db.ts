@@ -8,7 +8,14 @@ import type {
 import { cloneEdit } from '../utils/editDiff';
 
 export const VELUM_DB_NAME = 'velum-local-db';
-export const VELUM_DB_VERSION = 1;
+export const VELUM_DB_VERSION = 2;
+
+export interface VelumPresetThumbRecord {
+  cacheKey: string;
+  photoId: string;
+  blob: Blob;
+  accessedAt: number;
+}
 
 export interface VelumKvRecord<T = unknown> {
   key: string;
@@ -43,6 +50,14 @@ export interface VelumDBSchema extends DBSchema {
   kv: {
     key: string;
     value: VelumKvRecord;
+  };
+  presetThumbs: {
+    key: string;
+    value: VelumPresetThumbRecord;
+    indexes: {
+      'by-photoId': string;
+      'by-accessedAt': number;
+    };
   };
 }
 
@@ -79,6 +94,12 @@ export function getVelumDB(dbName = VELUM_DB_NAME): Promise<VelumDatabase> {
 
       if (!db.objectStoreNames.contains('kv')) {
         db.createObjectStore('kv', { keyPath: 'key' });
+      }
+
+      if (!db.objectStoreNames.contains('presetThumbs')) {
+        const thumbsStore = db.createObjectStore('presetThumbs', { keyPath: 'cacheKey' });
+        thumbsStore.createIndex('by-photoId', 'photoId');
+        thumbsStore.createIndex('by-accessedAt', 'accessedAt');
       }
     },
     terminated() {
@@ -282,6 +303,51 @@ export async function setKv<T = unknown>(key: string, value: T): Promise<void> {
 export async function deleteKv(key: string): Promise<void> {
   const db = await getVelumDB();
   await db.delete('kv', key);
+}
+
+// --- Cached Preset Thumbnails (L2 IndexedDB LRU) ---
+
+export async function getPresetThumb(
+  cacheKey: string,
+): Promise<VelumPresetThumbRecord | undefined> {
+  const db = await getVelumDB();
+  return db.get('presetThumbs', cacheKey);
+}
+
+export async function putPresetThumb(
+  record: VelumPresetThumbRecord,
+  maxEntries = 600,
+): Promise<void> {
+  const db = await getVelumDB();
+  const tx = db.transaction('presetThumbs', 'readwrite');
+  await tx.store.put(record);
+  const total = await tx.store.count();
+  if (total > maxEntries) {
+    let toRemove = total - maxEntries;
+    const idx = tx.store.index('by-accessedAt');
+    let cursor = await idx.openCursor();
+    while (cursor && toRemove > 0) {
+      await cursor.delete();
+      toRemove -= 1;
+      cursor = await cursor.continue();
+    }
+  }
+  await tx.done;
+}
+
+export async function deletePresetThumbsForPhotos(photoIds: readonly string[]): Promise<void> {
+  if (photoIds.length === 0) return;
+  const db = await getVelumDB();
+  const tx = db.transaction('presetThumbs', 'readwrite');
+  const idx = tx.store.index('by-photoId');
+  for (const photoId of photoIds) {
+    let cursor = await idx.openCursor(IDBKeyRange.only(photoId));
+    while (cursor) {
+      await cursor.delete();
+      cursor = await cursor.continue();
+    }
+  }
+  await tx.done;
 }
 
 // --- Storage Quota Diagnostics ---
