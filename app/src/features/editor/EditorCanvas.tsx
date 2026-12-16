@@ -470,7 +470,10 @@ export const EditorCanvas = memo(
         decodedRef.current = null;
       }
     };
-  }, [photo.id, photo.previewBlob, photo.interactivePreviewBlob]);
+    // Keyed on photo.id only: preview blobs never change for a given photo, but each
+    // IndexedDB read after a save returns new Blob objects that would force a re-decode.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo.id]);
 
   // Schedule coalesced full-quality RAF render whenever committed edit/LUT/original toggle/decoded preview/textures update.
   useEffect(() => {

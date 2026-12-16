@@ -1818,16 +1818,26 @@ export function getBuiltInFilterById(id: string): BuiltInFilterDefinition | unde
 /** Accepted custom LUT collection entries (either IndexedDB record or pre-resolved LutPayload). */
 export type ResolvableCustomLut = VelumCustomLutRecord | LutPayload;
 
+// Renderers detect an already-uploaded LUT by the identity of `data`, so each
+// entry must always resolve to the same payload.
+const customPayloadCache = new WeakMap<ResolvableCustomLut, LutPayload>();
+
 function toLutPayload(entry: ResolvableCustomLut): LutPayload {
+  const cached = customPayloadCache.get(entry);
+  if (cached !== undefined) {
+    return cached;
+  }
   const data =
     entry.data instanceof Float32Array ? entry.data : new Float32Array(entry.data);
-  return {
+  const payload: LutPayload = {
     id: entry.id,
     size: entry.size,
     domainMin: [entry.domainMin[0], entry.domainMin[1], entry.domainMin[2]],
     domainMax: [entry.domainMax[0], entry.domainMax[1], entry.domainMax[2]],
     data,
   };
+  customPayloadCache.set(entry, payload);
+  return payload;
 }
 
 /**

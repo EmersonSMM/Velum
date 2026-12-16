@@ -197,6 +197,8 @@ describe('getBuiltInFilterById & resolveFilterLut', () => {
     expect(resolvedRecord?.size).toBe(2);
     expect(resolvedRecord?.data).toBeInstanceOf(Float32Array);
     expect(Array.from(resolvedRecord!.data)).toEqual(Array.from(customFloats));
+    // Same identity across calls so renderers skip re-uploading the LUT texture.
+    expect(resolveFilterLut('custom-lut-1', [customRecord])?.data).toBe(resolvedRecord!.data);
 
     const payloadEntry: LutPayload = {
       id: 'custom-payload-2',
