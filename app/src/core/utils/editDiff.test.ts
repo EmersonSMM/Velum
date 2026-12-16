@@ -109,6 +109,8 @@ describe('editDiff helpers', () => {
     edit.adjust.temperature = -12;
     edit.geometry.rotation90 = 90;
     edit.effects.grain.amount = 35;
+    edit.effects.mist = 22;
+    edit.effects.fade = 15;
     edit.effects.aberration = 18;
     edit.finish.frame = { id: 'film', margin: 20, rotation90: 0 };
     edit.finish.dateStamp.enabled = true;
@@ -119,7 +121,7 @@ describe('editDiff helpers', () => {
     expect(result.tabs).toEqual(['filters', 'adjust', 'effects', 'finish']);
     expect(result.byTab.filters).toEqual(['filter']);
     expect(result.byTab.adjust).toEqual(['exposure', 'warmth', 'temperature', 'crop']);
-    expect(result.byTab.effects).toEqual(['grain', 'aberration']);
+    expect(result.byTab.effects).toEqual(['grain', 'mist', 'fade', 'aberration']);
     expect(result.byTab.finish).toEqual(['frame', 'dateStamp']);
   });
 
@@ -175,6 +177,8 @@ describe('serializeVelumRecipe & parseVelumRecipe', () => {
     edit.filter = { id: 'velum-gold-01', intensity: 0.72 };
     edit.adjust.exposure = 10;
     edit.adjust.vignette = -25;
+    edit.effects.mist = 40;
+    edit.effects.fade = 18;
     edit.effects.grain = { amount: 28, size: 'fine', color: true };
     edit.finish.frame = { id: 'instant', margin: 35, rotation90: 0 };
 
@@ -191,6 +195,23 @@ describe('serializeVelumRecipe & parseVelumRecipe', () => {
       expect(parsed.recipe.name).toBe('Afternoon Port');
       expect(parsed.recipe.createdAt).toBe('2026-12-15T18:00:00.000Z');
       expect(parsed.recipe.edit).toEqual(edit);
+    }
+
+    // Legacy v1 recipe omitting optional mist & fade must still validate cleanly.
+    const legacyParsed = JSON.parse(json) as {
+      format: string;
+      schemaVersion: number;
+      name: string;
+      createdAt: string;
+      edit: { effects: Record<string, unknown> };
+    };
+    delete legacyParsed.edit.effects.mist;
+    delete legacyParsed.edit.effects.fade;
+    const migrated = parseVelumRecipe(JSON.stringify(legacyParsed));
+    expect(migrated.ok).toBe(true);
+    if (migrated.ok) {
+      expect(migrated.recipe.edit.effects.mist).toBe(0);
+      expect(migrated.recipe.edit.effects.fade).toBe(0);
     }
   });
 

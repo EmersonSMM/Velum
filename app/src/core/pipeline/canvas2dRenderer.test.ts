@@ -383,6 +383,45 @@ describe('processPixels (Canvas2D fallback engine)', () => {
 
     expect(bypassed).toEqual(base);
   });
+
+  it('applies Pro-Mist highlight bloom and analog matte fade cleanly', () => {
+    const w = 12;
+    const h = 12;
+    const dark = makeSolidBuffer(w, h, 0, 0, 0);
+    const faded = processPixels(
+      dark,
+      w,
+      h,
+      cloneEdit({
+        effects: {
+          ...DEFAULT_EDIT.effects,
+          fade: 50,
+        },
+      }),
+    );
+    expect(faded[0]).toBeGreaterThanOrEqual(24);
+    expect(faded[0]).toBeLessThanOrEqual(32);
+
+    // Hot spot at center (6, 6) should bloom onto surrounding mid-dark pixels under mist > 0
+    const spot = makeSolidBuffer(w, h, 30, 30, 30);
+    const centerIdx = (6 * w + 6) * 4;
+    spot[centerIdx] = 255;
+    spot[centerIdx + 1] = 255;
+    spot[centerIdx + 2] = 255;
+    const misted = processPixels(
+      spot,
+      w,
+      h,
+      cloneEdit({
+        effects: {
+          ...DEFAULT_EDIT.effects,
+          mist: 80,
+        },
+      }),
+    );
+    const neighborIdx = (6 * w + 7) * 4;
+    expect(misted[neighborIdx]).toBeGreaterThan(36);
+  });
 });
 
 describe('Canvas2DPipelineRenderer', () => {

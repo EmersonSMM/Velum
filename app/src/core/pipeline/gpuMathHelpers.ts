@@ -120,13 +120,15 @@ export function buildStageCacheKeys(
 ): StageCacheKeys {
   const blur = input.edit.effects.blur;
   const halation = input.edit.effects.halation;
+  const mist = input.edit.effects.mist ?? 0;
+  const scatterActive = halation.amount > 0.001 || mist > 0.001;
+  const effectiveRadius = halation.amount > 0.001 ? halation.radius : 0.55;
 
   return {
     geometryKey,
     blurKey: blur > 0.001 ? `${geometryKey}|${blur.toFixed(2)}` : null,
-    halationKey:
-      halation.amount > 0.001
-        ? `${geometryKey}|${input.edit.adjust.exposure.toFixed(2)}|${halation.radius.toFixed(3)}`
-        : null,
+    halationKey: scatterActive
+      ? `${geometryKey}|${input.edit.adjust.exposure.toFixed(2)}|${effectiveRadius.toFixed(3)}`
+      : null,
   };
 }

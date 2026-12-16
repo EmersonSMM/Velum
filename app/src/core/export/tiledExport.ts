@@ -78,8 +78,9 @@ export function computeTilePadding(
   if (adj.sharpen > 0.001) {
     pad = Math.max(pad, Math.ceil(1.25 * scaleFactor) + 2);
   }
-  if (fx.halation.amount > 0.001) {
-    const radius01 = Math.max(0, Math.min(1, fx.halation.radius));
+  if (fx.halation.amount > 0.001 || (fx.mist ?? 0) > 0.001) {
+    const radius01 =
+      fx.halation.amount > 0.001 ? Math.max(0, Math.min(1, fx.halation.radius)) : 0.55;
     const haloRadiusPx = Math.max(1, Math.round((6 + radius01 * 36) * scaleFactor));
     const twoPassRadius = haloRadiusPx + Math.max(1, Math.round(haloRadiusPx * 0.6)) + 2;
     pad = Math.max(pad, twoPassRadius);

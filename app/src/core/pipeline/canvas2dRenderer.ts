@@ -144,6 +144,8 @@ function hasStage2To4Edits(edit: VelumEditDocument, lut?: LutPayload | null): bo
     fx.blur > 0.001 ||
     fx.aberration > 0.001 ||
     fx.halation.amount > 0.001 ||
+    (fx.mist ?? 0) > 0.001 ||
+    (fx.fade ?? 0) > 0.001 ||
     fx.grain.amount > 0.001
   );
 }
@@ -351,10 +353,14 @@ export function processPixels(
   const grainColor = fx.grain.color;
   const grainSeedVal = hashSeedString(options.grainSeed ?? 'velum');
 
-  // Pre-compute warm halation energy map if active (2-pass separable tent blur)
+  // Pre-compute warm halation / Pro-Mist scatter energy map if active (2-pass separable tent blur)
   const hasHalation = fx.halation.amount > 0.001;
+  const mistVal = fx.mist ?? 0;
+  const hasMist = mistVal > 0.001;
+  const fadeVal = fx.fade ?? 0;
+  const hasFade = fadeVal > 0.001;
   let halationEnergy: Float32Array | null = null;
-  if (hasHalation) {
+  if (hasHalation || hasMist) {
     const highlightMask = new Float32Array(pixelCount);
     for (let i = 0; i < pixelCount; i++) {
       const idx = i * 4;
@@ -364,14 +370,17 @@ export function processPixels(
       const luminance = r * LUMA_R + g * LUMA_G + b * LUMA_B;
       highlightMask[i] = smoothstep(0.5, 0.92, luminance);
     }
+    const scatterRadius01 = hasHalation ? clamp01(fx.halation.radius) : 0.55;
     const haloRadiusPx = Math.max(
       1,
-      Math.round((6 + clamp01(fx.halation.radius) * 36) * scaleFactor),
+      Math.round((6 + scatterRadius01 * 36) * scaleFactor),
     );
     const pass1 = boxBlurScalar(highlightMask, width, height, haloRadiusPx);
     halationEnergy = boxBlurScalar(pass1, width, height, Math.max(1, Math.round(haloRadiusPx * 0.6)));
   }
   const halationAmount = clamp01(fx.halation.amount / 100) * 1.45;
+  const mistStrength = clamp01(mistVal / 100);
+  const fadeToe = clamp01(fadeVal / 100) * 0.22;
 
   const tmpRgb: [number, number, number] = [0, 0, 0];
   const invW = fullW > 0 ? 1 / fullW : 1;
@@ -531,13 +540,34 @@ export function processPixels(
       }
 
       // Stage 4: Warm film halation
-      if (halationEnergy) {
+      if (hasHalation && halationEnergy) {
         const energy = halationEnergy[rowOffset + x] * halationAmount;
         if (energy > 1e-4) {
           r = clamp01(r + energy * 1.0 * (1 - r * 0.28));
           g = clamp01(g + energy * 0.24 * (1 - g * 0.28));
           b = clamp01(b + energy * 0.05 * (1 - b * 0.28));
         }
+      }
+
+      // Stage 4b: Pro-Mist neutral optical highlight diffusion
+      if (hasMist && halationEnergy) {
+        const mEnergy = halationEnergy[rowOffset + x] * mistStrength * 0.72;
+        if (mEnergy > 1e-4) {
+          r = clamp01(r + mEnergy * 1.0 * (1 - r * 0.42));
+          g = clamp01(g + mEnergy * 0.985 * (1 - g * 0.42));
+          b = clamp01(b + mEnergy * 0.955 * (1 - b * 0.42));
+        }
+        const veil = mistStrength * 0.28;
+        r = clamp01(r + (r * 0.96 + 0.025 - r) * veil);
+        g = clamp01(g + (g * 0.96 + 0.025 - g) * veil);
+        b = clamp01(b + (b * 0.96 + 0.025 - b) * veil);
+      }
+
+      // Stage 4c: Analog print matte black-point fade
+      if (hasFade) {
+        r = clamp01(r * (1 - fadeToe) + fadeToe);
+        g = clamp01(g * (1 - fadeToe) + fadeToe);
+        b = clamp01(b * (1 - fadeToe) + fadeToe);
       }
 
       // Stage 3h: Radial vignette

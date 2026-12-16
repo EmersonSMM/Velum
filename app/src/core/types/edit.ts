@@ -140,6 +140,10 @@ export interface OverlayEffect {
 export interface EffectsEdit {
   grain: GrainEffect;
   halation: HalationEffect;
+  /** Pro-Mist neutral optical highlight diffusion (0..100). */
+  mist?: number;
+  /** Analog print matte black-point lift (0..100). */
+  fade?: number;
   /** Soft optical film blur (0..100). */
   blur: number;
   /** Radial lateral chromatic aberration (0..100). */
@@ -153,6 +157,9 @@ export type FrameStyleId =
   | 'clean'
   | 'film'
   | 'film-8mm'
+  | 'medium-6x7'
+  | 'slide'
+  | 'overscan'
   | 'instant'
   | 'rounded'
   | 'contact'
@@ -249,6 +256,8 @@ export const DEFAULT_EDIT: Readonly<VelumEditDocument> = Object.freeze({
   effects: Object.freeze({
     grain: Object.freeze({ amount: 0, size: 'medium', color: false }),
     halation: Object.freeze({ amount: 0, radius: 0.4 }),
+    mist: 0,
+    fade: 0,
     blur: 0,
     aberration: 0,
     lightLeak: Object.freeze({ id: null, intensity: 0, rotation90: 0 }),

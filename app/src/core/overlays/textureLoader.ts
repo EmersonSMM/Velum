@@ -10,7 +10,7 @@ export interface RasterTextureSpec {
 }
 
 const TEXTURE_SPECS: Readonly<Record<string, RasterTextureSpec>> = {
-  // Light Leaks (5)
+  // Light Leaks (10)
   'leak-amber': {
     id: 'leak-amber',
     url: '/textures/leak-amber.webp',
@@ -41,8 +41,38 @@ const TEXTURE_SPECS: Readonly<Record<string, RasterTextureSpec>> = {
     thumbUrl: '/textures/leak-halo-thumb.webp',
     blendMode: 'screen',
   },
+  'leak-anamorphic': {
+    id: 'leak-anamorphic',
+    url: '/textures/leak-anamorphic.webp',
+    thumbUrl: '/textures/leak-anamorphic-thumb.webp',
+    blendMode: 'screen',
+  },
+  'leak-burn': {
+    id: 'leak-burn',
+    url: '/textures/leak-burn.webp',
+    thumbUrl: '/textures/leak-burn-thumb.webp',
+    blendMode: 'screen',
+  },
+  'leak-gold': {
+    id: 'leak-gold',
+    url: '/textures/leak-gold.webp',
+    thumbUrl: '/textures/leak-gold-thumb.webp',
+    blendMode: 'screen',
+  },
+  'leak-emerald': {
+    id: 'leak-emerald',
+    url: '/textures/leak-emerald.webp',
+    thumbUrl: '/textures/leak-emerald-thumb.webp',
+    blendMode: 'screen',
+  },
+  'leak-rose': {
+    id: 'leak-rose',
+    url: '/textures/leak-rose.webp',
+    thumbUrl: '/textures/leak-rose-thumb.webp',
+    blendMode: 'screen',
+  },
 
-  // Dust & Scratches (5)
+  // Dust & Scratches (6)
   'tex-dust': {
     id: 'tex-dust',
     url: '/textures/tex-dust.webp',
@@ -73,8 +103,14 @@ const TEXTURE_SPECS: Readonly<Record<string, RasterTextureSpec>> = {
     thumbUrl: '/textures/tex-speckle-thumb.webp',
     blendMode: 'screen',
   },
+  'tex-emulsion': {
+    id: 'tex-emulsion',
+    url: '/textures/tex-emulsion.webp',
+    thumbUrl: '/textures/tex-emulsion-thumb.webp',
+    blendMode: 'screen',
+  },
 
-  // Paper & Tactile (5)
+  // Paper & Tactile (6)
   'tex-cotton': {
     id: 'tex-cotton',
     url: '/textures/tex-cotton.webp',
@@ -105,8 +141,14 @@ const TEXTURE_SPECS: Readonly<Record<string, RasterTextureSpec>> = {
     thumbUrl: '/textures/tex-linen-thumb.webp',
     blendMode: 'overlay',
   },
+  'tex-risograph': {
+    id: 'tex-risograph',
+    url: '/textures/tex-risograph.webp',
+    thumbUrl: '/textures/tex-risograph-thumb.webp',
+    blendMode: 'overlay',
+  },
 
-  // Digital / Retro (5)
+  // Digital / Retro (6)
   'tex-vhs': {
     id: 'tex-vhs',
     url: '/textures/tex-vhs.webp',
@@ -136,6 +178,44 @@ const TEXTURE_SPECS: Readonly<Record<string, RasterTextureSpec>> = {
     url: '/textures/tex-ccd.webp',
     thumbUrl: '/textures/tex-ccd-thumb.webp',
     blendMode: 'overlay',
+  },
+  'tex-glitch': {
+    id: 'tex-glitch',
+    url: '/textures/tex-glitch.webp',
+    thumbUrl: '/textures/tex-glitch-thumb.webp',
+    blendMode: 'screen',
+  },
+
+  // Optical & Chemical (5)
+  'tex-bokeh': {
+    id: 'tex-bokeh',
+    url: '/textures/tex-bokeh.webp',
+    thumbUrl: '/textures/tex-bokeh-thumb.webp',
+    blendMode: 'screen',
+  },
+  'tex-rain': {
+    id: 'tex-rain',
+    url: '/textures/tex-rain.webp',
+    thumbUrl: '/textures/tex-rain-thumb.webp',
+    blendMode: 'screen',
+  },
+  'tex-prism-glass': {
+    id: 'tex-prism-glass',
+    url: '/textures/tex-prism-glass.webp',
+    thumbUrl: '/textures/tex-prism-glass-thumb.webp',
+    blendMode: 'screen',
+  },
+  'tex-wetplate': {
+    id: 'tex-wetplate',
+    url: '/textures/tex-wetplate.webp',
+    thumbUrl: '/textures/tex-wetplate-thumb.webp',
+    blendMode: 'overlay',
+  },
+  'tex-frost': {
+    id: 'tex-frost',
+    url: '/textures/tex-frost.webp',
+    thumbUrl: '/textures/tex-frost-thumb.webp',
+    blendMode: 'soft-light',
   },
 };
 

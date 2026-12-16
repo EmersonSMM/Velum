@@ -2,9 +2,9 @@
 """
 Velum — Procedural High-Resolution Photographic Raster Texture Generator
 =========================================================================
-Synthesizes 20 original 1080x1350 WebP analog textures (Light Leaks, Dust &
-Scratches, Paper & Tactile, Digital / Retro) plus 180x225 WebP thumbnails
-into /app/public/textures/ using deterministic PRNG seeds.
+Synthesizes 33 original 1080x1350 WebP analog textures (Light Leaks, Dust &
+Scratches, Paper & Tactile, Digital / Retro, Optical / Chemical) plus
+180x225 WebP thumbnails into /app/public/textures/ using deterministic PRNG seeds.
 
 100% original clean-room synthesis (no external assets copied).
 """
@@ -427,27 +427,263 @@ def gen_tex_ccd(rng: np.random.Generator) -> np.ndarray:
     return np.stack([r, g, b], axis=-1)
 
 
+def gen_leak_anamorphic(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: cinema anamorphic cyan-cobalt horizontal flare
+    x, y = make_grid()
+    turb = fbm_noise(rng, [(10, 14, 0.7), (28, 36, 0.3)])
+    streak_core = gaussian_lobe(x, y + (turb - 0.5) * 0.03, 0.48, 0.42, 0.46, 0.022, 0.0)
+    streak_wide = gaussian_lobe(x, y + (turb - 0.5) * 0.05, 0.48, 0.42, 0.56, 0.095, 0.0)
+    bloom_core = gaussian_lobe(x, y, 0.24, 0.42, 0.12, 0.10, 0.0)
+    rim_warm = gaussian_lobe(x, y, 0.78, 0.42, 0.16, 0.075, 0.0)
+    r = bloom_core * 115.0 + rim_warm * 175.0 + streak_core * 120.0
+    g = streak_core * 215.0 + streak_wide * 145.0 + bloom_core * 210.0 + rim_warm * 130.0
+    b = streak_core * 255.0 + streak_wide * 235.0 + bloom_core * 255.0 + rim_warm * 95.0
+    return np.stack([r, g, b], axis=-1)
+
+
+def gen_leak_burn(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: intense roll-end orange-scarlet/magenta burn with sprocket glow
+    x, y = make_grid()
+    turb = fbm_noise(rng, [(12, 16, 0.6), (34, 42, 0.4)])
+    edge_ramp = np.exp(-np.clip(x - 0.02, 0.0, 1.0) / (0.14 + 0.08 * turb))
+    corner_lobe = gaussian_lobe(x, y, 0.04, 0.18, 0.18, 0.28, -0.15)
+    lower_tongue = gaussian_lobe(x, y + (turb - 0.5) * 0.09, 0.06, 0.68, 0.16, 0.24, 0.2)
+    r = edge_ramp * 245.0 + corner_lobe * 255.0 + lower_tongue * 225.0
+    g = edge_ramp * 82.0 + corner_lobe * 110.0 + lower_tongue * 46.0
+    b = edge_ramp * 32.0 + lower_tongue * 145.0 + corner_lobe * 28.0
+    return np.stack([r, g, b], axis=-1)
+
+
+def gen_leak_gold(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: sunlit warm honey-gold corner flare
+    x, y = make_grid()
+    turb = fbm_noise(rng, [(8, 10, 0.7), (22, 28, 0.3)])
+    corner = gaussian_lobe(x, y + (turb - 0.5) * 0.06, 0.92, 0.12, 0.34, 0.30, -0.45)
+    veil = gaussian_lobe(x, y, 0.72, 0.28, 0.36, 0.38, -0.35) * (0.65 + 0.35 * turb)
+    flare_dot = gaussian_lobe(x, y, 0.86, 0.16, 0.09, 0.09, 0.0)
+    r = corner * 255.0 + veil * 210.0 + flare_dot * 255.0
+    g = corner * 192.0 + veil * 138.0 + flare_dot * 238.0
+    b = corner * 68.0 + veil * 44.0 + flare_dot * 165.0
+    return np.stack([r, g, b], axis=-1)
+
+
+def gen_leak_emerald(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: nocturnal emerald-teal sodium/fluorescent edge wash
+    x, y = make_grid()
+    turb = fbm_noise(rng, [(10, 14, 0.65), (28, 34, 0.35)])
+    side = gaussian_lobe(x + (turb - 0.5) * 0.05, y, 0.94, 0.52, 0.22, 0.44, 0.12)
+    accent = gaussian_lobe(x, y, 0.88, 0.28, 0.14, 0.20, 0.0)
+    cyan_wisp = gaussian_lobe(x, y, 0.80, 0.74, 0.18, 0.22, -0.3) * (0.7 + 0.3 * turb)
+    r = side * 26.0 + accent * 72.0 + cyan_wisp * 30.0
+    g = side * 228.0 + accent * 250.0 + cyan_wisp * 185.0
+    b = side * 164.0 + accent * 195.0 + cyan_wisp * 230.0
+    return np.stack([r, g, b], axis=-1)
+
+
+def gen_leak_rose(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: dusty rose & soft violet twilight prism wash
+    x, y = make_grid()
+    turb = fbm_noise(rng, [(8, 12, 0.7), (24, 30, 0.3)])
+    rose_band = gaussian_lobe(x, y + (turb - 0.5) * 0.07, 0.18, 0.82, 0.36, 0.24, -0.45)
+    violet_edge = gaussian_lobe(x, y, 0.08, 0.48, 0.18, 0.34, 0.15)
+    peach_kiss = gaussian_lobe(x, y, 0.32, 0.90, 0.20, 0.14, 0.0)
+    r = rose_band * 238.0 + violet_edge * 172.0 + peach_kiss * 245.0
+    g = rose_band * 112.0 + violet_edge * 84.0 + peach_kiss * 158.0
+    b = rose_band * 156.0 + violet_edge * 228.0 + peach_kiss * 145.0
+    return np.stack([r, g, b], axis=-1)
+
+
+def gen_tex_emulsion(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: darkroom drying rings, subtle chemical clouding & silver specks
+    x, y = make_grid()
+    clouds = fbm_noise(rng, [(14, 18, 0.45), (42, 54, 0.35), (120, 150, 0.20)])
+    rings = np.clip((np.abs(clouds - 0.56) < 0.022).astype(np.float32) * (0.35 + 0.65 * smooth_noise(rng, 20, 26)), 0.0, 1.0)
+    img = Image.new("L", (W, H), 0)
+    draw = ImageDraw.Draw(img)
+    for _ in range(95):
+        cx = int(rng.uniform(0, W))
+        cy = int(rng.uniform(0, H))
+        rx = int(rng.uniform(8, 38))
+        ry = int(rng.uniform(6, 30))
+        op = int(rng.uniform(18, 52))
+        draw.arc([cx - rx, cy - ry, cx + rx, cy + ry], int(rng.uniform(0, 360)), int(rng.uniform(60, 240)), fill=op, width=int(rng.uniform(1, 3)))
+    for _ in range(380):
+        sx = int(rng.uniform(0, W))
+        sy = int(rng.uniform(0, H))
+        sr = int(rng.uniform(1, 3))
+        op = int(rng.uniform(70, 195))
+        draw.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=op)
+    img = img.filter(ImageFilter.GaussianBlur(radius=0.8))
+    chem = np.asarray(img, dtype=np.float32) + rings * 55.0 + np.clip(clouds - 0.65, 0.0, 1.0) * 95.0
+    return np.stack([chem * 1.02, chem * 0.99, chem * 0.94], axis=-1)
+
+
+def gen_tex_risograph(rng: np.random.Generator) -> np.ndarray:
+    # 50%-gray Overlay blend: rotated stippled risograph soy-ink grain + tactile matte tooth
+    x_px = np.arange(W, dtype=np.float32)[None, :]
+    y_px = np.arange(H, dtype=np.float32)[:, None]
+    theta = math.radians(37.5)
+    u = x_px * math.cos(theta) - y_px * math.sin(theta)
+    v = x_px * math.sin(theta) + y_px * math.cos(theta)
+    stipple = np.cos(u * (math.tau / 4.2)) * np.cos(v * (math.tau / 4.2))
+    paper = (fbm_noise(rng, [(36, 45, 0.45), (140, 175, 0.35), (360, 450, 0.20)]) - 0.5) * 44.0
+    ink_grit = rng.normal(0.0, 1.0, (H, W)).astype(np.float32) * 14.0
+    val = 128.0 + stipple * 22.0 + paper + ink_grit
+    return np.stack([val * 1.005, val, val * 0.99], axis=-1)
+
+
+def gen_tex_glitch(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: horizontal tape tracking bands + subtle RGB sync streaks
+    canvas = np.zeros((H, W, 3), dtype=np.float32)
+    row_noise = rng.uniform(0.0, 1.0, H).astype(np.float32)
+    for _ in range(18):
+        y0 = int(rng.uniform(0, H - 18))
+        bh = int(rng.uniform(2, 16))
+        x0 = int(rng.uniform(0, W * 0.55))
+        bw = int(rng.uniform(W * 0.25, W - x0))
+        strength = rng.uniform(45.0, 135.0)
+        shift = int(rng.uniform(4, 22))
+        x1 = min(W, x0 + bw)
+        x_r1 = min(W, x1 + shift)
+        canvas[y0 : y0 + bh, x0:x1, 1] += strength * 0.85
+        canvas[y0 : y0 + bh, max(0, x0 - shift) : max(0, x1 - shift), 2] += strength * 1.05
+        canvas[y0 : y0 + bh, min(W - 1, x0 + shift) : x_r1, 0] += strength * 0.95
+    band_grain = ((row_noise > 0.91).astype(np.float32)[:, None] * rng.uniform(0.0, 1.0, (H, W)) * 55.0)
+    canvas[:, :, 0] += band_grain * 0.9
+    canvas[:, :, 1] += band_grain * 0.95
+    canvas[:, :, 2] += band_grain * 1.05
+    return canvas
+
+
+def gen_tex_bokeh(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: dreamy out-of-focus specular bokeh circles with soft bright rim
+    acc = np.zeros((H, W, 3), dtype=np.float32)
+    x, y = make_grid()
+    aspect = H / W
+    palette = [
+        (1.0, 0.92, 0.78),
+        (1.0, 0.86, 0.68),
+        (0.92, 0.96, 1.0),
+        (1.0, 0.95, 0.88),
+    ]
+    for _ in range(38):
+        cx = float(rng.uniform(0.04, 0.96))
+        cy = float(rng.uniform(0.04, 0.96))
+        rad = float(rng.uniform(0.032, 0.115))
+        dist = np.sqrt((x - cx) ** 2 + ((y - cy) * aspect) ** 2) / rad
+        disc = np.clip(1.0 - smooth_step_arr(0.86, 1.04, dist), 0.0, 1.0)
+        rim = np.exp(-((dist - 0.84) / 0.12) ** 2).astype(np.float32)
+        shape = disc * 0.52 + rim * 0.65
+        amp = float(rng.uniform(34.0, 118.0))
+        tint = palette[int(rng.integers(0, len(palette)))]
+        acc[:, :, 0] += shape * amp * tint[0]
+        acc[:, :, 1] += shape * amp * tint[1]
+        acc[:, :, 2] += shape * amp * tint[2]
+    return acc
+
+
+def smooth_step_arr(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - edge0) / max(edge1 - edge0, 1e-6), 0.0, 1.0)
+    return (t * t * (3.0 - 2.0 * t)).astype(np.float32)
+
+
+def gen_tex_rain(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: misty glass raindrop specular beads + vertical runoff trails
+    img = Image.new("L", (W, H), 0)
+    draw = ImageDraw.Draw(img)
+    for _ in range(28):
+        x0 = float(rng.uniform(20, W - 20))
+        y0 = float(rng.uniform(0, H * 0.75))
+        length = float(rng.uniform(90, 420))
+        wobble = float(rng.uniform(-16, 16))
+        op = int(rng.uniform(35, 90))
+        draw.line([(x0, y0), (x0 + wobble * 0.5, y0 + length * 0.5), (x0 + wobble, y0 + length)], fill=op, width=int(rng.uniform(2, 5)))
+        head_r = int(rng.uniform(4, 9))
+        hy = int(min(H - 10, y0 + length))
+        hx = int(x0 + wobble)
+        draw.ellipse([hx - head_r, hy - head_r, hx + head_r, hy + head_r], fill=min(220, op + 95))
+    for _ in range(220):
+        dx = int(rng.uniform(10, W - 10))
+        dy = int(rng.uniform(10, H - 10))
+        dr = int(rng.uniform(2, 7))
+        op = int(rng.uniform(55, 165))
+        draw.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=op)
+    blurred = img.filter(ImageFilter.GaussianBlur(radius=1.8))
+    arr = np.asarray(blurred, dtype=np.float32)
+    mist = fbm_noise(rng, [(10, 14, 0.7), (30, 38, 0.3)]) * 26.0
+    return np.stack([arr * 0.94 + mist * 0.9, arr * 0.98 + mist * 0.96, arr * 1.04 + mist * 1.05], axis=-1)
+
+
+def gen_tex_prism_glass(rng: np.random.Generator) -> np.ndarray:
+    # Black ground, Screen blend: split-diopter prism refraction beams & spectral dispersion
+    x, y = make_grid()
+    turb = fbm_noise(rng, [(8, 10, 0.7), (22, 28, 0.3)])
+    d_main = (x * 0.78 + y * 0.62) + (turb - 0.5) * 0.04
+    beam_r = np.exp(-((d_main - 0.66) / 0.048) ** 2).astype(np.float32)
+    beam_g = np.exp(-((d_main - 0.70) / 0.052) ** 2).astype(np.float32)
+    beam_b = np.exp(-((d_main - 0.745) / 0.058) ** 2).astype(np.float32)
+    beam2 = gaussian_lobe(x, y, 0.82, 0.25, 0.14, 0.42, 0.55)
+    r = beam_r * 210.0 + beam2 * 110.0
+    g = beam_g * 205.0 + beam2 * 145.0
+    b = beam_b * 235.0 + beam2 * 185.0
+    return np.stack([r, g, b], axis=-1)
+
+
+def gen_tex_wetplate(rng: np.random.Generator) -> np.ndarray:
+    # 50%-gray Overlay blend: hand-poured wet-plate collodion organic dark edge + brushed emulsion
+    x, y = make_grid()
+    edge_dist = np.maximum(np.abs(x - 0.5) * 2.0, np.abs(y - 0.5) * 2.0)
+    pour_swirl = fbm_noise(rng, [(10, 12, 0.5), (28, 36, 0.3), (75, 95, 0.2)])
+    vig = smooth_step_arr(0.68, 1.02, edge_dist + (pour_swirl - 0.5) * 0.24)
+    streaks = (fbm_noise(rng, [(8, 70, 0.6), (22, 160, 0.4)]) - 0.5) * 28.0
+    base = 128.0 + streaks - vig * 92.0
+    return np.stack([base * 1.01, base * 0.99, base * 0.95], axis=-1)
+
+
+def gen_tex_frost(rng: np.random.Generator) -> np.ndarray:
+    # 50%-gray Soft-Light blend: frosted optical glass diffusion veil heavier around edges
+    x, y = make_grid()
+    r2 = ((x - 0.5) * 2.0) ** 2 + ((y - 0.5) * 2.0) ** 2
+    halo = smooth_step_arr(0.35, 1.75, np.sqrt(r2))
+    frost_grain = (fbm_noise(rng, [(45, 58, 0.5), (140, 175, 0.35), (360, 450, 0.15)]) - 0.5) * 32.0
+    val = 128.0 + halo * 52.0 + frost_grain * (0.45 + 0.55 * halo)
+    return np.stack([val * 0.99, val, val * 1.02], axis=-1)
+
+
 GENERATORS = [
     ("leak-amber", gen_leak_amber),
     ("leak-crimson", gen_leak_crimson),
     ("leak-sunset", gen_leak_sunset),
     ("leak-prism", gen_leak_prism),
     ("leak-halo", gen_leak_halo),
+    ("leak-anamorphic", gen_leak_anamorphic),
+    ("leak-burn", gen_leak_burn),
+    ("leak-gold", gen_leak_gold),
+    ("leak-emerald", gen_leak_emerald),
+    ("leak-rose", gen_leak_rose),
     ("tex-dust", gen_tex_dust),
     ("tex-dust-heavy", gen_tex_dust_heavy),
     ("tex-scratches", gen_tex_scratches),
     ("tex-patina", gen_tex_patina),
     ("tex-speckle", gen_tex_speckle),
+    ("tex-emulsion", gen_tex_emulsion),
     ("tex-cotton", gen_tex_cotton),
     ("tex-archival", gen_tex_archival),
     ("tex-newsprint", gen_tex_newsprint),
     ("tex-crease", gen_tex_crease),
     ("tex-linen", gen_tex_linen),
+    ("tex-risograph", gen_tex_risograph),
     ("tex-vhs", gen_tex_vhs),
     ("tex-crt", gen_tex_crt),
     ("tex-chroma", gen_tex_chroma),
     ("tex-halftone", gen_tex_halftone),
     ("tex-ccd", gen_tex_ccd),
+    ("tex-glitch", gen_tex_glitch),
+    ("tex-bokeh", gen_tex_bokeh),
+    ("tex-rain", gen_tex_rain),
+    ("tex-prism-glass", gen_tex_prism_glass),
+    ("tex-wetplate", gen_tex_wetplate),
+    ("tex-frost", gen_tex_frost),
 ]
 
 

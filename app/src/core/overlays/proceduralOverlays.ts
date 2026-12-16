@@ -36,28 +36,44 @@ export type LightLeakStyleId =
   | 'leak-sunset'
   | 'leak-prism'
   | 'leak-halo'
+  | 'leak-anamorphic'
+  | 'leak-burn'
+  | 'leak-gold'
+  | 'leak-emerald'
+  | 'leak-rose'
   | 'leak-edge';
-export type TextureGroupId = 'dust' | 'paper' | 'digital';
+export type TextureGroupId = 'dust' | 'paper' | 'digital' | 'optical';
 export type TextureStyleId =
   | 'tex-dust'
   | 'tex-dust-heavy'
   | 'tex-scratches'
   | 'tex-patina'
   | 'tex-speckle'
+  | 'tex-emulsion'
   | 'tex-cotton'
   | 'tex-archival'
   | 'tex-newsprint'
   | 'tex-crease'
   | 'tex-linen'
+  | 'tex-risograph'
   | 'tex-vhs'
   | 'tex-crt'
   | 'tex-chroma'
   | 'tex-halftone'
-  | 'tex-ccd';
+  | 'tex-ccd'
+  | 'tex-glitch'
+  | 'tex-bokeh'
+  | 'tex-rain'
+  | 'tex-prism-glass'
+  | 'tex-wetplate'
+  | 'tex-frost';
 export type BuiltInFrameStyleId =
   | 'clean'
   | 'film'
   | 'film-8mm'
+  | 'medium-6x7'
+  | 'slide'
+  | 'overscan'
   | 'instant'
   | 'rounded'
   | 'contact';
@@ -73,6 +89,11 @@ export const LIGHT_LEAK_STYLES: readonly OverlayStyleMeta<LightLeakStyleId>[] = 
   Object.freeze({ id: 'leak-sunset', labelEs: 'Ocaso', labelEn: 'Sunset' }),
   Object.freeze({ id: 'leak-prism', labelEs: 'Prisma', labelEn: 'Prism' }),
   Object.freeze({ id: 'leak-halo', labelEs: 'Halo', labelEn: 'Flare' }),
+  Object.freeze({ id: 'leak-anamorphic', labelEs: 'Anamórfica', labelEn: 'Anamorphic' }),
+  Object.freeze({ id: 'leak-burn', labelEs: 'Quemada', labelEn: 'Film Burn' }),
+  Object.freeze({ id: 'leak-gold', labelEs: 'Dorada', labelEn: 'Gold Flare' }),
+  Object.freeze({ id: 'leak-emerald', labelEs: 'Esmeralda', labelEn: 'Emerald' }),
+  Object.freeze({ id: 'leak-rose', labelEs: 'Rosa', labelEn: 'Twilight' }),
 ]);
 
 /** Original high-resolution & procedural analog surface texture styles grouped by material. */
@@ -83,18 +104,27 @@ export const TEXTURE_STYLES: readonly GroupedTextureStyleMeta[] = Object.freeze(
   Object.freeze({ id: 'tex-scratches', group: 'dust', labelEs: 'Rayas', labelEn: 'Scratches' }),
   Object.freeze({ id: 'tex-patina', group: 'dust', labelEs: 'Pátina', labelEn: 'Patina' }),
   Object.freeze({ id: 'tex-speckle', group: 'dust', labelEs: 'Moteado', labelEn: 'Speckle' }),
+  Object.freeze({ id: 'tex-emulsion', group: 'dust', labelEs: 'Emulsión', labelEn: 'Emulsion' }),
   // Paper & Tactile
   Object.freeze({ id: 'tex-cotton', group: 'paper', labelEs: 'Algodón', labelEn: 'Cotton' }),
   Object.freeze({ id: 'tex-archival', group: 'paper', labelEs: 'Papel', labelEn: 'Paper' }),
   Object.freeze({ id: 'tex-newsprint', group: 'paper', labelEs: 'Prensa', labelEn: 'Newsprint' }),
   Object.freeze({ id: 'tex-crease', group: 'paper', labelEs: 'Pliegue', labelEn: 'Crease' }),
   Object.freeze({ id: 'tex-linen', group: 'paper', labelEs: 'Lino', labelEn: 'Linen' }),
+  Object.freeze({ id: 'tex-risograph', group: 'paper', labelEs: 'Riso', labelEn: 'Risograph' }),
   // Digital / Retro
   Object.freeze({ id: 'tex-vhs', group: 'digital', labelEs: 'VHS', labelEn: 'VHS' }),
   Object.freeze({ id: 'tex-crt', group: 'digital', labelEs: 'CRT', labelEn: 'CRT' }),
   Object.freeze({ id: 'tex-chroma', group: 'digital', labelEs: 'Croma', labelEn: 'Chroma' }),
   Object.freeze({ id: 'tex-halftone', group: 'digital', labelEs: 'Trama', labelEn: 'Halftone' }),
   Object.freeze({ id: 'tex-ccd', group: 'digital', labelEs: 'CCD', labelEn: 'CCD' }),
+  Object.freeze({ id: 'tex-glitch', group: 'digital', labelEs: 'Señal', labelEn: 'Sync' }),
+  // Optical & Chemical
+  Object.freeze({ id: 'tex-bokeh', group: 'optical', labelEs: 'Bokeh', labelEn: 'Bokeh' }),
+  Object.freeze({ id: 'tex-rain', group: 'optical', labelEs: 'Lluvia', labelEn: 'Rain' }),
+  Object.freeze({ id: 'tex-prism-glass', group: 'optical', labelEs: 'Prisma', labelEn: 'Prism' }),
+  Object.freeze({ id: 'tex-wetplate', group: 'optical', labelEs: 'Colodión', labelEn: 'Wet Plate' }),
+  Object.freeze({ id: 'tex-frost', group: 'optical', labelEs: 'Esmeril', labelEn: 'Frosted' }),
 ]);
 
 /** Original editorial gallery & analog frame styles. */
@@ -102,6 +132,9 @@ export const FRAME_STYLES: readonly OverlayStyleMeta<BuiltInFrameStyleId>[] = Ob
   Object.freeze({ id: 'clean', labelEs: 'Limpio', labelEn: 'Clean' }),
   Object.freeze({ id: 'film', labelEs: '35mm', labelEn: '35mm' }),
   Object.freeze({ id: 'film-8mm', labelEs: '8mm', labelEn: '8mm' }),
+  Object.freeze({ id: 'medium-6x7', labelEs: '120', labelEn: '120' }),
+  Object.freeze({ id: 'slide', labelEs: 'Diapo', labelEn: 'Slide' }),
+  Object.freeze({ id: 'overscan', labelEs: 'Negativo', labelEn: 'Overscan' }),
   Object.freeze({ id: 'instant', labelEs: 'Instante', labelEn: 'Instant' }),
   Object.freeze({ id: 'rounded', labelEs: 'Suave', labelEn: 'Rounded' }),
   Object.freeze({ id: 'contact', labelEs: 'Contacto', labelEn: 'Contact' }),
@@ -807,6 +840,9 @@ function isRecognizedFrameStyle(id: FrameStyleId | null): id is BuiltInFrameStyl
     id === 'clean' ||
     id === 'film' ||
     id === 'film-8mm' ||
+    id === 'medium-6x7' ||
+    id === 'slide' ||
+    id === 'overscan' ||
     id === 'instant' ||
     id === 'rounded' ||
     id === 'contact'
@@ -855,7 +891,8 @@ export function computeFrameLayout(
     }
 
     case 'film':
-    case 'film-8mm': {
+    case 'film-8mm':
+    case 'medium-6x7': {
       const railPad = Math.max(4, Math.round(shortEdge * (0.062 + m * 0.105)));
       const sidePad = Math.max(2, Math.round(shortEdge * (0.026 + m * 0.055)));
       const verticalRails = frame.rotation90 === 90 || frame.rotation90 === 270;
@@ -873,6 +910,25 @@ export function computeFrameLayout(
       if (frame.id === 'film-8mm') {
         cornerRadius = Math.max(6, Math.round(shortEdge * (0.032 + 0.018 * m)));
       }
+      break;
+    }
+
+    case 'slide': {
+      const pad = Math.max(6, Math.round(shortEdge * (0.055 + m * 0.135)));
+      top = pad;
+      right = pad;
+      bottom = pad;
+      left = pad;
+      cornerRadius = Math.max(4, Math.round(shortEdge * 0.022));
+      break;
+    }
+
+    case 'overscan': {
+      const pad = Math.max(6, Math.round(shortEdge * (0.045 + m * 0.135)));
+      top = pad;
+      right = pad;
+      bottom = pad;
+      left = pad;
       break;
     }
 

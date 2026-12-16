@@ -140,11 +140,12 @@ Una receta `.velum.json` guarda un documento no destructivo completo (`VelumReci
 | `geometry` | `crop` (`x, y, w, h`), `rotation90`, `straighten`, `flipH`, `flipV` | `[0, 1]`, `0 \| 90 \| 180 \| 270`, `-45..+45`, `boolean` |
 | `effects.grain` | `amount`, `size`, `color` | `0..100`, `"fine" \| "medium" \| "coarse"`, `boolean` |
 | `effects.halation` | `amount`, `radius` | `0..100`, `0..1` |
-| `effects` | `blur`, `aberration` | `0..100` |
-| `finish.frame` | `id`, `margin`, `rotation90` | `null \| "clean" \| "film" \| "instant" \| "rounded"`, `0..100`, `0 \| 90 \| 180 \| 270` |
+| `effects` | `mist`, `fade`, `blur`, `aberration` | `0..100` |
+| `finish.frame` | `id`, `margin`, `rotation90` | `null \| "clean" \| "film" \| "film-8mm" \| "medium-6x7" \| "slide" \| "overscan" \| "instant" \| "rounded" \| "contact"`, `0..100`, `0 \| 90 \| 180 \| 270` |
 | `finish.dateStamp` | `enabled`, `source`, `format`, `glow` | `boolean`, `"exif" \| "today" \| "custom"`, `"yy-mm-dd" \| "yyyy.mm.dd" \| "dd.mm.yy"`, `boolean` |
 
 ### Guardar, exportar e importar recetas
 - **Desde el Editor:** Ajusta tu foto y pulsa **Guardar estilo** (*Save Style*) para almacenarlo en IndexedDB o exportarlo como `.velum.json`.
 - **Importar:** Selecciona cualquier `.velum.json` desde el gestor de estilos; Velum valida automáticamente el esquema antes de aplicarlo o guardarlo.
+- **Packs `.cube` open source:** Puedes descargar LUTs bajo licencia MIT desde repositorios abiertos como [`YahiaAngelo/Film-Luts`](https://github.com/YahiaAngelo/Film-Luts) o generar los tuyos con [`JanLohse/spectral_film_lut`](https://github.com/JanLohse/spectral_film_lut) e importarlos directamente en **Filtros → Propios → Importar (.cube / .json)**.
 - **Privacidad:** Tanto los `.cube` como las recetas `.velum.json` permanecen exclusivamente en el almacenamiento local de tu navegador.

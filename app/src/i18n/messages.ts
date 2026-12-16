@@ -103,6 +103,8 @@ export const MESSAGES = {
     // Core Effects
     'effect.grain': 'Grano',
     'effect.halation': 'Halo',
+    'effect.mist': 'Niebla',
+    'effect.fade': 'Mate',
     'effect.blur': 'Suavizado',
     'effect.aberration': 'Aberración',
     'effect.lightLeak': 'Fuga',
@@ -120,6 +122,7 @@ export const MESSAGES = {
     'effect.dust': 'Polvo',
     'effect.paper': 'Papel',
     'effect.digital': 'Digital',
+    'effect.optical': 'Óptica',
 
     // Finish (Acabado)
     'finish.frame': 'Marco',
@@ -288,6 +291,8 @@ export const MESSAGES = {
     // Core Effects
     'effect.grain': 'Grain',
     'effect.halation': 'Halation',
+    'effect.mist': 'Mist',
+    'effect.fade': 'Fade',
     'effect.blur': 'Blur',
     'effect.aberration': 'Aberration',
     'effect.lightLeak': 'Light Leak',
@@ -305,6 +310,7 @@ export const MESSAGES = {
     'effect.dust': 'Dust',
     'effect.paper': 'Paper',
     'effect.digital': 'Digital',
+    'effect.optical': 'Optical',
 
     // Finish (Acabado)
     'finish.frame': 'Frame',

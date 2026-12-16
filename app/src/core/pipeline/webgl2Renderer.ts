@@ -186,6 +186,8 @@ uniform vec3 uCbHighlights;
 // Stage 4: Optical & analog film effects
 uniform float uAberration;
 uniform float uHalationAmount;
+uniform float uMistAmount;
+uniform float uFadeAmount;
 uniform float uGrainAmount;
 uniform float uGrainTexelBase;
 uniform int uGrainColor;
@@ -396,6 +398,21 @@ void main() {
     color = clamp(color + glow * (1.0 - color * 0.28), 0.0, 1.0);
   }
 
+  // Stage 4b: Pro-Mist neutral optical highlight diffusion (reuses 1/4-res scatter FBO)
+  if (uMistAmount > 0.001) {
+    float mStrength = clamp(uMistAmount / 100.0, 0.0, 1.0);
+    float mEnergy = texture(uHalationTex, vUv).r * mStrength * 0.72;
+    vec3 mistGlow = vec3(1.0, 0.985, 0.955) * mEnergy;
+    color = clamp(color + mistGlow * (1.0 - color * 0.42), 0.0, 1.0);
+    color = mix(color, color * 0.96 + vec3(0.025), mStrength * 0.28);
+  }
+
+  // Stage 4c: Analog print matte black-point fade
+  if (uFadeAmount > 0.001) {
+    float toe = clamp(uFadeAmount / 100.0, 0.0, 1.0) * 0.22;
+    color = clamp(color * (1.0 - toe) + vec3(toe), 0.0, 1.0);
+  }
+
   // Stage 3h: Radial editorial vignette
   if (abs(uVignette) > 0.001) {
     vec2 d = (vUv - vec2(0.5)) * 2.0;
@@ -489,6 +506,8 @@ interface UniformLocations {
   uCbHighlights: WebGLUniformLocation | null;
   uAberration: WebGLUniformLocation | null;
   uHalationAmount: WebGLUniformLocation | null;
+  uMistAmount: WebGLUniformLocation | null;
+  uFadeAmount: WebGLUniformLocation | null;
   uGrainAmount: WebGLUniformLocation | null;
   uGrainTexelBase: WebGLUniformLocation | null;
   uGrainColor: WebGLUniformLocation | null;
@@ -882,6 +901,8 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       uCbHighlights: this.gl.getUniformLocation(this.program, 'uCbHighlights'),
       uAberration: this.gl.getUniformLocation(this.program, 'uAberration'),
       uHalationAmount: this.gl.getUniformLocation(this.program, 'uHalationAmount'),
+      uMistAmount: this.gl.getUniformLocation(this.program, 'uMistAmount'),
+      uFadeAmount: this.gl.getUniformLocation(this.program, 'uFadeAmount'),
       uGrainAmount: this.gl.getUniformLocation(this.program, 'uGrainAmount'),
       uGrainTexelBase: this.gl.getUniformLocation(this.program, 'uGrainTexelBase'),
       uGrainColor: this.gl.getUniformLocation(this.program, 'uGrainColor'),
@@ -1278,11 +1299,12 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     let halationPasses = 0;
     if (cacheKeys.halationKey !== null) {
       if (cacheKeys.halationKey !== this.cachedHalationKey) {
+        const effectiveRadius = edit.effects.halation.amount > 0.001 ? edit.effects.halation.radius : 0.55;
         this.runHalationPyramidFbo(
           width,
           height,
           edit.adjust.exposure,
-          edit.effects.halation.radius,
+          effectiveRadius,
           scaleFactor,
         );
         this.cachedHalationKey = cacheKeys.halationKey;
@@ -1384,6 +1406,8 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     const fx = edit.effects;
     gl.uniform1f(this.uniforms.uAberration, fx.aberration);
     gl.uniform1f(this.uniforms.uHalationAmount, fx.halation.amount);
+    gl.uniform1f(this.uniforms.uMistAmount, fx.mist ?? 0);
+    gl.uniform1f(this.uniforms.uFadeAmount, fx.fade ?? 0);
     gl.uniform1f(this.uniforms.uGrainAmount, fx.grain.amount);
     gl.uniform1f(this.uniforms.uGrainTexelBase, grainSizeToBaseTexels(fx.grain.size));
     gl.uniform1i(this.uniforms.uGrainColor, fx.grain.color ? 1 : 0);

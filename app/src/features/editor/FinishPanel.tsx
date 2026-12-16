@@ -93,6 +93,28 @@ function FramePreviewGlyph({ id }: { id: BuiltInFrameStyleId | 'none' }) {
           <span className="h-0.5" />
         </span>
       );
+    case 'medium-6x7':
+      return (
+        <span className="w-8 h-10 bg-[#10100F] p-1 flex flex-col justify-between items-center">
+          <span className="text-[4px] leading-none text-[#E8E0CE]">120</span>
+          <span className="w-full flex-1 my-0.5 bg-[#D9D6CE]" />
+          <span className="text-[4px] leading-none text-[#E8E0CE]">6x7</span>
+        </span>
+      );
+    case 'slide':
+      return (
+        <span className="w-8 h-10 bg-[#EFECE4] border border-[#111111]/40 p-1.5 flex items-center justify-center">
+          <span className="w-full h-full bg-[#D9D6CE] rounded-[3px] border border-[#111111]/30" />
+        </span>
+      );
+    case 'overscan':
+      return (
+        <span className="w-8 h-10 bg-[#FAF9F5] border border-[#111111]/40 p-1 flex items-center justify-center">
+          <span className="w-full h-full bg-[#111110] p-1 flex items-center justify-center">
+            <span className="w-full h-full bg-[#D9D6CE]" />
+          </span>
+        </span>
+      );
     case 'instant':
       return (
         <span className="w-8 h-10 bg-[#FAF8F3] border border-[#111111]/40 p-1 pb-3 flex items-center justify-center">

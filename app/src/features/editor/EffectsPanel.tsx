@@ -26,6 +26,8 @@ export interface EffectsPanelProps {
 type EffectToolId =
   | 'grain'
   | 'halation'
+  | 'mist'
+  | 'fade'
   | 'lightLeak'
   | 'texture'
   | 'blur'
@@ -56,6 +58,20 @@ function EffectIcon({ id }: { id: EffectToolId }) {
             strokeWidth="1.25"
             strokeDasharray="2 2"
           />
+        </svg>
+      );
+    case 'mist':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="5" stroke="#111111" strokeWidth="1.25" />
+          <path d="M5 17H19M7 19.5H17" stroke="#111111" strokeWidth="1.25" />
+        </svg>
+      );
+    case 'fade':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="4" y="4" width="16" height="16" stroke="#111111" strokeWidth="1.25" />
+          <path d="M4 17C8 17 10 8 20 5" stroke="#111111" strokeWidth="1.25" />
         </svg>
       );
     case 'blur':
@@ -150,6 +166,8 @@ export const EffectsPanel = memo(function EffectsPanel({
   const tools: ReadonlyArray<{ id: EffectToolId; label: string; modified: boolean }> = [
     { id: 'grain', label: t('effect.grain'), modified: modifiedTools.has('grain') },
     { id: 'halation', label: t('effect.halation'), modified: modifiedTools.has('halation') },
+    { id: 'mist', label: t('effect.mist'), modified: modifiedTools.has('mist') },
+    { id: 'fade', label: t('effect.fade'), modified: modifiedTools.has('fade') },
     { id: 'lightLeak', label: t('effect.lightLeak'), modified: modifiedTools.has('lightLeak') },
     { id: 'texture', label: t('effect.texture'), modified: modifiedTools.has('texture') },
     { id: 'blur', label: t('effect.blur'), modified: modifiedTools.has('blur') },
@@ -171,6 +189,7 @@ export const EffectsPanel = memo(function EffectsPanel({
     { value: 'dust', label: t('effect.dust') },
     { value: 'paper', label: t('effect.paper') },
     { value: 'digital', label: t('effect.digital') },
+    { value: 'optical', label: t('effect.optical') },
   ];
 
   const visibleTextures = TEXTURE_STYLES.filter((item) => item.group === textureGroup);
@@ -308,6 +327,38 @@ export const EffectsPanel = memo(function EffectsPanel({
                 }
               />
             ) : null}
+          </div>
+        );
+
+      case 'mist':
+        return (
+          <div key={id} className="space-y-1 pb-3 border-b border-[#E4E4E0]">
+            {dot ? <div className="flex justify-end">{dot}</div> : null}
+            <HairlineSlider
+              label={t('effect.mist')}
+              value={edit.effects.mist ?? 0}
+              min={0}
+              max={100}
+              defaultValue={0}
+              onChange={(mist) => onChange({ ...edit, effects: { ...edit.effects, mist } })}
+              onCommit={(mist) => onCommit({ ...edit, effects: { ...edit.effects, mist } })}
+            />
+          </div>
+        );
+
+      case 'fade':
+        return (
+          <div key={id} className="space-y-1 pb-3 border-b border-[#E4E4E0]">
+            {dot ? <div className="flex justify-end">{dot}</div> : null}
+            <HairlineSlider
+              label={t('effect.fade')}
+              value={edit.effects.fade ?? 0}
+              min={0}
+              max={100}
+              defaultValue={0}
+              onChange={(fade) => onChange({ ...edit, effects: { ...edit.effects, fade } })}
+              onCommit={(fade) => onCommit({ ...edit, effects: { ...edit.effects, fade } })}
+            />
           </div>
         );
 

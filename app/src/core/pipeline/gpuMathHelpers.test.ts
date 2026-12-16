@@ -111,6 +111,11 @@ describe('gpuMathHelpers', () => {
     editD.effects.halation = { amount: 40, radius: 0.45 };
     const keysD = buildStageCacheKeys({ edit: editD }, 'geo-1');
     expect(keysD.halationKey).not.toBe(keysA.halationKey);
+
+    const editMist = cloneEdit();
+    editMist.effects.mist = 45;
+    const keysMist = buildStageCacheKeys({ edit: editMist }, 'geo-1');
+    expect(keysMist.halationKey).toBe('geo-1|0.00|0.550');
   });
 
   it('maps overlay blend modes consistently to shader mode codes', () => {

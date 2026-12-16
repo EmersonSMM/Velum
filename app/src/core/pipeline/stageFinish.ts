@@ -261,7 +261,7 @@ export function applyFrameSurface(
       padBottom = sidePad;
       padRight = chinPad;
     }
-  } else if (frame.id === 'film' || frame.id === 'film-8mm') {
+  } else if (frame.id === 'film' || frame.id === 'film-8mm' || frame.id === 'medium-6x7') {
     const railPad = Math.max(8, Math.round(shortEdge * (0.075 + 0.075 * marginT)));
     const sidePad = Math.max(3, Math.round(shortEdge * (0.025 + 0.045 * marginT)));
     if (rotation90 === 90 || rotation90 === 270) {
@@ -275,6 +275,18 @@ export function applyFrameSurface(
       padLeft = sidePad;
       padRight = sidePad;
     }
+  } else if (frame.id === 'slide') {
+    const pad = Math.max(8, Math.round(shortEdge * (0.055 + 0.135 * marginT)));
+    padTop = pad;
+    padRight = pad;
+    padBottom = pad;
+    padLeft = pad;
+  } else if (frame.id === 'overscan') {
+    const pad = Math.max(8, Math.round(shortEdge * (0.045 + 0.135 * marginT)));
+    padTop = pad;
+    padRight = pad;
+    padBottom = pad;
+    padLeft = pad;
   } else if (frame.id === 'contact') {
     const pad = Math.max(6, Math.round(shortEdge * (0.045 + 0.135 * marginT)));
     padTop = pad;
@@ -355,6 +367,93 @@ export function applyFrameSurface(
         ctx.fill();
       }
     }
+  } else if (frame.id === 'medium-6x7') {
+    // 120 medium-format rebate: deep matte charcoal rails, edge typography & subtle triangular notch
+    ctx.fillStyle = '#10100F';
+    ctx.fillRect(0, 0, outW, outH);
+
+    ctx.drawImage(source as CanvasImageSource, padLeft, padTop, sourceWidth, sourceHeight);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = Math.max(1, shortEdge * 0.0014);
+    ctx.strokeRect(padLeft + 0.5, padTop + 0.5, sourceWidth - 1, sourceHeight - 1);
+
+    const railPad = rotation90 === 90 || rotation90 === 270 ? padLeft : padTop;
+    const fontSize = Math.max(7, Math.round(railPad * 0.22));
+    ctx.save();
+    ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = 'rgba(232, 224, 206, 0.72)';
+    ctx.textBaseline = 'middle';
+    if (rotation90 === 90 || rotation90 === 270) {
+      ctx.textAlign = 'center';
+      ctx.save();
+      ctx.translate(padLeft * 0.5, outH * 0.5);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('VELUM 120 · 6x7', 0, 0);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(outW - padRight * 0.5, outH * 0.5);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillText('06  EXP', 0, 0);
+      ctx.restore();
+    } else {
+      ctx.textAlign = 'left';
+      ctx.fillText('VELUM 120', Math.max(padLeft, railPad * 0.35), padTop * 0.5);
+      ctx.textAlign = 'center';
+      ctx.fillText('6x7', outW * 0.5, outH - padBottom * 0.5);
+      ctx.textAlign = 'right';
+      ctx.fillText('06', outW - Math.max(padRight, railPad * 0.35), padTop * 0.5);
+    }
+    ctx.restore();
+  } else if (frame.id === 'slide') {
+    // 35mm archival cardboard slide mount with soft recessed rounded aperture
+    ctx.fillStyle = '#EFECE4';
+    ctx.fillRect(0, 0, outW, outH);
+
+    const cardGrad = ctx.createLinearGradient(0, 0, outW, outH);
+    cardGrad.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+    cardGrad.addColorStop(1, 'rgba(180, 172, 158, 0.16)');
+    ctx.fillStyle = cardGrad;
+    ctx.fillRect(0, 0, outW, outH);
+
+    const radius = Math.max(4, Math.round(shortEdge * 0.022));
+    ctx.save();
+    traceRoundedRectPath(ctx, padLeft, padTop, sourceWidth, sourceHeight, radius);
+    ctx.clip();
+    ctx.drawImage(source as CanvasImageSource, padLeft, padTop, sourceWidth, sourceHeight);
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(22, 20, 18, 0.24)';
+    ctx.lineWidth = Math.max(1.2, shortEdge * 0.0022);
+    traceRoundedRectPath(ctx, padLeft + 0.5, padTop + 0.5, sourceWidth - 1, sourceHeight - 1, radius);
+    ctx.stroke();
+
+    const fontSize = Math.max(7, Math.round(Math.min(padTop, padBottom) * 0.19));
+    ctx.save();
+    ctx.font = `500 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.fillStyle = 'rgba(38, 36, 32, 0.48)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('VELUM · 35MM', outW * 0.5, outH - padBottom * 0.5);
+    ctx.restore();
+  } else if (frame.id === 'overscan') {
+    // Archival gallery matte outer sheet + crisp darkroom negative-carrier inner overscan frame
+    ctx.fillStyle = '#FAF9F5';
+    ctx.fillRect(0, 0, outW, outH);
+
+    const blackBand = Math.max(3, Math.round(Math.min(padLeft, padTop) * 0.34));
+    ctx.fillStyle = '#111110';
+    ctx.fillRect(
+      padLeft - blackBand,
+      padTop - blackBand,
+      sourceWidth + blackBand * 2,
+      sourceHeight + blackBand * 2,
+    );
+
+    ctx.drawImage(source as CanvasImageSource, padLeft, padTop, sourceWidth, sourceHeight);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = Math.max(1, shortEdge * 0.0012);
+    ctx.strokeRect(padLeft + 0.5, padTop + 0.5, sourceWidth - 1, sourceHeight - 1);
   } else if (frame.id === 'contact') {
     // Contact-sheet darkroom print border with crisp double architectural hairline
     ctx.fillStyle = '#151513';

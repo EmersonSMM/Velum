@@ -39,6 +39,8 @@ export type ModifiedToolKey =
   | 'colorBalance'
   | 'grain'
   | 'halation'
+  | 'mist'
+  | 'fade'
   | 'blur'
   | 'aberration'
   | 'lightLeak'
@@ -150,6 +152,8 @@ export function cloneEdit(edit: Readonly<VelumEditDocument>): VelumEditDocument 
     effects: {
       grain: { ...edit.effects.grain },
       halation: { ...edit.effects.halation },
+      mist: edit.effects.mist ?? 0,
+      fade: edit.effects.fade ?? 0,
       blur: edit.effects.blur,
       aberration: edit.effects.aberration,
       lightLeak: { ...edit.effects.lightLeak },
@@ -253,6 +257,8 @@ export function getModifiedKeys(edit: Readonly<VelumEditDocument>): ModifiedKeys
   // Tab 3: Effects
   if (edit.effects.grain.amount > EPSILON) byTab.effects.push('grain');
   if (edit.effects.halation.amount > EPSILON) byTab.effects.push('halation');
+  if ((edit.effects.mist ?? 0) > EPSILON) byTab.effects.push('mist');
+  if ((edit.effects.fade ?? 0) > EPSILON) byTab.effects.push('fade');
   if (edit.effects.blur > EPSILON) byTab.effects.push('blur');
   if (edit.effects.aberration > EPSILON) byTab.effects.push('aberration');
   if (edit.effects.lightLeak.id !== null && edit.effects.lightLeak.intensity > EPSILON) {
@@ -599,6 +605,15 @@ export function validateEditDocument(value: unknown): ValidateEditResult {
     return fail('INVALID_FIELD', 'Invalid effects.halation configuration.', 'edit.effects.halation');
   }
 
+  const mistRaw = e.mist === undefined ? 0 : e.mist;
+  if (!isFiniteInRange(mistRaw, 0, 100)) {
+    return fail('INVALID_FIELD', 'effects.mist must be in [0, 100].', 'edit.effects.mist');
+  }
+  const fadeRaw = e.fade === undefined ? 0 : e.fade;
+  if (!isFiniteInRange(fadeRaw, 0, 100)) {
+    return fail('INVALID_FIELD', 'effects.fade must be in [0, 100].', 'edit.effects.fade');
+  }
+
   const blur = e.blur;
   if (!isFiniteInRange(blur, 0, 100)) {
     return fail('INVALID_FIELD', 'effects.blur must be in [0, 100].', 'edit.effects.blur');
@@ -754,6 +769,8 @@ export function validateEditDocument(value: unknown): ValidateEditResult {
         amount: halationAmount,
         radius: halationRadius,
       },
+      mist: mistRaw,
+      fade: fadeRaw,
       blur,
       aberration,
       lightLeak: {

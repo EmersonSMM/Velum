@@ -10,11 +10,11 @@ import {
 } from './catalog';
 
 describe('BUILTIN_FILTERS catalog', () => {
-  it('exposes all 30 built-in filters with unique IDs, bilingual labels, and balanced categories', () => {
-    expect(BUILTIN_FILTERS).toHaveLength(30);
+  it('exposes all 50 built-in filters with unique IDs, bilingual labels, and balanced categories', () => {
+    expect(BUILTIN_FILTERS).toHaveLength(50);
 
     const uniqueIds = new Set(BUILTIN_FILTERS.map((f) => f.id));
-    expect(uniqueIds.size).toBe(30);
+    expect(uniqueIds.size).toBe(50);
 
     const counts = { film: 0, bw: 0, vintage: 0, moody: 0, warm: 0, cool: 0 };
     for (const filter of BUILTIN_FILTERS) {
@@ -23,7 +23,7 @@ describe('BUILTIN_FILTERS catalog', () => {
       counts[filter.category] += 1;
     }
 
-    expect(counts).toEqual({ film: 6, bw: 6, vintage: 6, moody: 6, warm: 3, cool: 3 });
+    expect(counts).toEqual({ film: 10, bw: 10, vintage: 10, moody: 10, warm: 5, cool: 5 });
   });
 
   it('generates valid 17^3 * 3 Float32Array LUTs with finite values in [0, 1] and caches them', () => {
@@ -41,12 +41,20 @@ describe('BUILTIN_FILTERS catalog', () => {
       expect(lut.data).toBeInstanceOf(Float32Array);
       expect(lut.data.length).toBe(expectedLength);
 
+      let minVal = Infinity;
+      let maxVal = -Infinity;
+      let allFinite = true;
       for (let i = 0; i < lut.data.length; i++) {
         const value = lut.data[i];
-        expect(Number.isFinite(value)).toBe(true);
-        expect(value).toBeGreaterThanOrEqual(0);
-        expect(value).toBeLessThanOrEqual(1);
+        if (!Number.isFinite(value)) {
+          allFinite = false;
+        }
+        if (value < minVal) minVal = value;
+        if (value > maxVal) maxVal = value;
       }
+      expect(allFinite).toBe(true);
+      expect(minVal).toBeGreaterThanOrEqual(0);
+      expect(maxVal).toBeLessThanOrEqual(1);
     }
   });
 
@@ -83,7 +91,7 @@ describe('BUILTIN_FILTERS catalog', () => {
     }
   });
 
-  it('produces neutral or near-neutral monochrome outputs for all 6 B&W filters', () => {
+  it('produces neutral or near-neutral monochrome outputs for all 10 B&W filters', () => {
     const bwFilters = BUILTIN_FILTERS.filter((f) => f.category === 'bw');
     expect(bwFilters.map((f) => f.id)).toEqual([
       'velum-plata',
@@ -92,6 +100,10 @@ describe('BUILTIN_FILTERS catalog', () => {
       'velum-ceniza',
       'velum-cromo',
       'velum-velo',
+      'velum-infrarrojo',
+      'velum-orto',
+      'velum-selenio',
+      'velum-alto',
     ]);
 
     const maxAllowedSpread: Record<string, number> = {
@@ -101,6 +113,10 @@ describe('BUILTIN_FILTERS catalog', () => {
       'velum-ceniza': 0.025,
       'velum-cromo': 0.016,
       'velum-velo': 0.014,
+      'velum-infrarrojo': 0.002,
+      'velum-orto': 0.002,
+      'velum-selenio': 0.025,
+      'velum-alto': 0.002,
     };
 
     const chromaticProbes: readonly [number, number, number][] = [
