@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Button, HairlineSlider } from '../../components/ui';
 import { triggerBlobDownload } from '../../core/export/exportService';
 import {
@@ -9,12 +9,19 @@ import {
 import {
   CURATED_LOOKS,
   encodeRecipeShareHash,
-  type CuratedLookDefinition,
 } from '../../core/filters/curatedLooks';
 import { parseCubeLut } from '../../core/lut/cubeParser';
-import { perfMonitor } from '../../core/perf/perfMonitor';
-import { Canvas2DPipelineRenderer } from '../../core/pipeline/canvas2dRenderer';
-import type { LutPayload } from '../../core/pipeline/types';
+import {
+  buildPhotoBaseKey,
+  buildPresetThumbCacheKey,
+} from '../../core/thumbnails/presetThumbnailCache';
+import {
+  cancelPendingThumbnail,
+  cancelStalePhotoThumbnails,
+  getMemoryCachedThumbnailUrl,
+  requestPresetThumbnail,
+  type ThumbnailRenderJob,
+} from '../../core/thumbnails/presetThumbnailService';
 import {
   type VelumCustomLutRecord,
   type VelumEditDocument,
@@ -53,7 +60,83 @@ export interface FiltersPanelProps {
   onDeleteCustomLut: (id: string) => Promise<void>;
 }
 
-const THUMB_MAX_DIM = 112;
+const CURATED_LOOK_MAP = new Map(CURATED_LOOKS.map((look) => [look.id, look]));
+
+function buildTileDescriptorMap(
+  photo: VelumPhotoRecord,
+  photoBaseKey: string,
+  customLuts: readonly VelumCustomLutRecord[],
+): Map<string, ThumbnailRenderJob> {
+  const baseline = createDefaultEdit();
+  const map = new Map<string, ThumbnailRenderJob>();
+
+  map.set('__original__', {
+    itemKey: '__original__',
+    cacheKey: buildPresetThumbCacheKey(photoBaseKey, '__original__', 'base-v1'),
+    photoBaseKey,
+    photo,
+    thumbEdit: baseline,
+    lut: null,
+    bypass: true,
+  });
+
+  for (const filter of BUILTIN_FILTERS) {
+    const e = createDefaultEdit();
+    e.filter = { id: filter.id, intensity: 1 };
+    map.set(filter.id, {
+      itemKey: filter.id,
+      cacheKey: buildPresetThumbCacheKey(photoBaseKey, filter.id, 'builtin-v1'),
+      photoBaseKey,
+      photo,
+      thumbEdit: e,
+      lut: filter.getLut(),
+    });
+  }
+
+  for (const look of CURATED_LOOKS) {
+    map.set(look.id, {
+      itemKey: look.id,
+      cacheKey: buildPresetThumbCacheKey(photoBaseKey, look.id, 'look-v1'),
+      photoBaseKey,
+      photo,
+      thumbEdit: {
+        ...look.edit,
+        // Keep thumbnails clean & readable without frame border shrinking them.
+        finish: { ...look.edit.finish, frame: { id: null, margin: 0, rotation90: 0 as const } },
+      },
+      lut: resolveFilterLut(look.edit.filter.id, customLuts),
+    });
+  }
+
+  for (const lut of customLuts) {
+    const e = createDefaultEdit();
+    e.filter = { id: lut.id, intensity: 1 };
+    const version = `custom-v1-${lut.size}-${lut.data.byteLength}-${lut.createdAt}`;
+    map.set(lut.id, {
+      itemKey: lut.id,
+      cacheKey: buildPresetThumbCacheKey(photoBaseKey, lut.id, version),
+      photoBaseKey,
+      photo,
+      thumbEdit: e,
+      lut: resolveFilterLut(lut.id, customLuts),
+    });
+  }
+
+  return map;
+}
+
+function hydrateThumbnailsFromL1(
+  descriptors: ReadonlyMap<string, ThumbnailRenderJob>,
+): Record<string, string> {
+  const cached: Record<string, string> = {};
+  for (const [key, job] of descriptors.entries()) {
+    const url = getMemoryCachedThumbnailUrl(job.cacheKey);
+    if (url) {
+      cached[key] = url;
+    }
+  }
+  return cached;
+}
 
 export const FiltersPanel = memo(function FiltersPanel({
   photo,
@@ -75,7 +158,33 @@ export const FiltersPanel = memo(function FiltersPanel({
   const { locale, t } = useI18n();
   const [category, setCategory] = useState<FilterCategory>('all');
   const [activeLookId, setActiveLookId] = useState<string | null>(null);
-  const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
+
+  const photoBaseKey = useMemo(
+    () => buildPhotoBaseKey(photo),
+    [photo.id, photo.previewWidth, photo.previewHeight, photo.previewBlob],
+  );
+
+  // Descriptors depend strictly on base photo + catalog/customLuts, NEVER on active edit/selection.
+  const tileDescriptors = useMemo(
+    () => buildTileDescriptorMap(photo, photoBaseKey, customLuts),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [photoBaseKey, customLuts],
+  );
+
+  const [thumbnails, setThumbnails] = useState<Record<string, string>>(() =>
+    hydrateThumbnailsFromL1(tileDescriptors),
+  );
+  const thumbnailsRef = useRef(thumbnails);
+  thumbnailsRef.current = thumbnails;
+  const descriptorsRef = useRef(tileDescriptors);
+  descriptorsRef.current = tileDescriptors;
+  const editRef = useRef(edit);
+  editRef.current = edit;
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const pendingReadyRef = useRef<Record<string, string>>({});
+  const flushReadyRafRef = useRef<number | null>(null);
+  const prevPhotoBaseKeyRef = useRef<string>(photoBaseKey);
+
   const [presetDraftName, setPresetDraftName] = useState('');
   const [showSaveInput, setShowSaveInput] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -98,177 +207,82 @@ export const FiltersPanel = memo(function FiltersPanel({
     { id: 'custom', label: t('filter.custom') },
   ];
 
-  // Generate crisp live thumbnails from the current photo's preview image.
+  // Hydrate immediately from L1 cache on mount or photo switch; purge obsolete photo queue.
   useEffect(() => {
-    let cancelled = false;
-    setThumbnails({});
-    perfMonitor.recordThumbRebuild();
+    if (prevPhotoBaseKeyRef.current !== photoBaseKey) {
+      prevPhotoBaseKeyRef.current = photoBaseKey;
+      cancelStalePhotoThumbnails(photoBaseKey);
+    }
+    setThumbnails(hydrateThumbnailsFromL1(tileDescriptors));
+  }, [photoBaseKey, tileDescriptors]);
 
-    const generateThumbnails = async () => {
-      if (typeof document === 'undefined') {
+  useEffect(() => {
+    return () => {
+      if (flushReadyRafRef.current !== null) {
+        cancelAnimationFrame(flushReadyRafRef.current);
+        flushReadyRafRef.current = null;
+      }
+    };
+  }, []);
+
+  const scheduleThumbUpdate = useCallback((itemKey: string, url: string) => {
+    pendingReadyRef.current[itemKey] = url;
+    if (flushReadyRafRef.current !== null) {
+      return;
+    }
+    flushReadyRafRef.current = requestAnimationFrame(() => {
+      flushReadyRafRef.current = null;
+      const batch = pendingReadyRef.current;
+      pendingReadyRef.current = {};
+      if (Object.keys(batch).length > 0) {
+        setThumbnails((prev) => ({ ...prev, ...batch }));
+      }
+    });
+  }, []);
+
+  const handleSelectFilter = useCallback(
+    (filterId: string | null) => {
+      setActiveLookId(null);
+      const latest = editRef.current;
+      const nextEdit: VelumEditDocument = {
+        ...latest,
+        filter: {
+          id: filterId,
+          intensity: filterId === null ? 1 : latest.filter.id === filterId ? latest.filter.intensity : 1,
+        },
+      };
+      onCommit(nextEdit);
+    },
+    [onCommit],
+  );
+
+  const handleSelectTile = useCallback(
+    (itemKey: string) => {
+      if (itemKey === '__original__') {
+        setActiveLookId(null);
+        onCommit(createDefaultEdit());
         return;
       }
-
-      let bitmap: ImageBitmap | null = null;
-      let fallbackImg: HTMLImageElement | null = null;
-      let fallbackUrl: string | null = null;
-
-      try {
-        let source: ImageBitmap | HTMLImageElement;
-        let width: number;
-        let height: number;
-
-        if (typeof createImageBitmap === 'function') {
-          bitmap = await createImageBitmap(photo.previewBlob);
-          source = bitmap;
-          width = bitmap.width;
-          height = bitmap.height;
-        } else {
-          fallbackUrl = URL.createObjectURL(photo.previewBlob);
-          fallbackImg = await new Promise<HTMLImageElement>((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = () => reject(new Error('Thumbnail decode failed'));
-            img.src = fallbackUrl!;
-          });
-          source = fallbackImg;
-          width = fallbackImg.naturalWidth || fallbackImg.width;
-          height = fallbackImg.naturalHeight || fallbackImg.height;
-        }
-
-        const scale = Math.min(1, THUMB_MAX_DIM / Math.max(width, height));
-        const thumbW = Math.max(1, Math.round(width * scale));
-        const thumbH = Math.max(1, Math.round(height * scale));
-        const scratch = document.createElement('canvas');
-        scratch.width = thumbW;
-        scratch.height = thumbH;
-        const sCtx = scratch.getContext('2d');
-        if (!sCtx) {
-          return;
-        }
-        sCtx.drawImage(source, 0, 0, thumbW, thumbH);
-
-        const renderer = new Canvas2DPipelineRenderer();
-        const baseline = createDefaultEdit();
-        const resultCanvas = document.createElement('canvas');
-
-        try {
-          const items: Array<{
-            key: string;
-            lut: LutPayload | null;
-            thumbEdit: VelumEditDocument;
-            bypass?: boolean;
-          }> = [
-            { key: '__original__', lut: null, thumbEdit: baseline, bypass: true },
-            ...BUILTIN_FILTERS.map((f) => {
-              const e = createDefaultEdit();
-              e.filter = { id: f.id, intensity: 1 };
-              return { key: f.id, lut: f.getLut(), thumbEdit: e };
-            }),
-            ...CURATED_LOOKS.map((look) => ({
-              key: look.id,
-              lut: resolveFilterLut(look.edit.filter.id, customLuts),
-              thumbEdit: {
-                ...look.edit,
-                // Keep thumbnails clean & readable without frame border shrinking them.
-                finish: { ...look.edit.finish, frame: { id: null, margin: 0, rotation90: 0 as const } },
-              },
-            })),
-            ...customLuts.map((lut) => {
-              const e = createDefaultEdit();
-              e.filter = { id: lut.id, intensity: 1 };
-              return {
-                key: lut.id,
-                lut: resolveFilterLut(lut.id, customLuts),
-                thumbEdit: e,
-              };
-            }),
-          ];
-
-          const nextMap: Record<string, string> = {};
-          perfMonitor.recordThumbQueue(items.length);
-          for (let i = 0; i < items.length; i++) {
-            const item = items[i];
-            if (cancelled) {
-              perfMonitor.recordThumbQueue(0);
-              return;
-            }
-            perfMonitor.recordThumbCacheAccess(false);
-            const output = await renderer.render({
-              source: scratch,
-              sourceWidth: thumbW,
-              sourceHeight: thumbH,
-              edit: item.thumbEdit,
-              mode: 'thumbnail',
-              maxDimension: THUMB_MAX_DIM,
-              lut: item.lut,
-              grainSeed: photo.id,
-              bypassEdits: item.bypass,
-            });
-
-            if (output.bitmap) {
-              resultCanvas.width = output.width;
-              resultCanvas.height = output.height;
-              const rCtx = resultCanvas.getContext('2d');
-              if (rCtx) {
-                rCtx.clearRect(0, 0, output.width, output.height);
-                rCtx.drawImage(output.bitmap, 0, 0);
-                nextMap[item.key] = resultCanvas.toDataURL('image/jpeg', 0.82);
-              }
-              output.bitmap.close();
-            }
-
-            perfMonitor.recordThumbQueue(items.length - i - 1);
-
-            // Publish progressively in small batches so mobile UI renders thumbnails immediately.
-            if ((i + 1) % 10 === 0 && !cancelled) {
-              setThumbnails({ ...nextMap });
-            }
-          }
-
-          if (!cancelled) {
-            perfMonitor.recordThumbQueue(0);
-            setThumbnails(nextMap);
-          }
-        } finally {
-          renderer.dispose();
-        }
-      } catch {
-        // Ignore thumbnail generation error in headless/unsupported environments.
-      } finally {
-        bitmap?.close();
-        if (fallbackUrl) {
-          URL.revokeObjectURL(fallbackUrl);
-        }
+      const look = CURATED_LOOK_MAP.get(itemKey);
+      if (look) {
+        setActiveLookId(look.id);
+        const nextEdit = cloneEdit(look.edit);
+        // Preserve non-destructive user crop/rotation when trying a 1-tap Look!
+        nextEdit.geometry = { ...editRef.current.geometry };
+        onCommit(nextEdit);
+        return;
       }
-    };
+      handleSelectFilter(itemKey);
+    },
+    [handleSelectFilter, onCommit],
+  );
 
-    void generateThumbnails();
-    return () => {
-      cancelled = true;
-      perfMonitor.recordThumbQueue(0);
-    };
-  }, [photo.id, photo.previewBlob, customLuts]);
-
-  const handleSelectFilter = (filterId: string | null) => {
-    setActiveLookId(null);
-    const nextEdit: VelumEditDocument = {
-      ...edit,
-      filter: {
-        id: filterId,
-        intensity: filterId === null ? 1 : edit.filter.id === filterId ? edit.filter.intensity : 1,
-      },
-    };
-    onCommit(nextEdit);
-  };
-
-  const handleSelectLook = (look: CuratedLookDefinition) => {
-    setActiveLookId(look.id);
-    const nextEdit = cloneEdit(look.edit);
-    // Preserve non-destructive user crop/rotation when trying a 1-tap Look!
-    nextEdit.geometry = { ...edit.geometry };
-    onCommit(nextEdit);
-  };
+  const handleToggleFavoriteTile = useCallback(
+    (itemKey: string) => {
+      onToggleFavorite(itemKey);
+    },
+    [onToggleFavorite],
+  );
 
   const handleIntensityChange = (pct: number) => {
     onChange({
@@ -407,6 +421,88 @@ export const FiltersPanel = memo(function FiltersPanel({
   const showOriginalTile =
     category === 'all' || category === 'looks' || (category !== 'custom' && category !== 'favorites');
 
+  // Viewport-prioritized lazy loading via IntersectionObserver with offscreen cancellation.
+  useEffect(() => {
+    const stripEl = stripRef.current;
+    if (!stripEl) {
+      return;
+    }
+
+    const tileElements = Array.from(
+      stripEl.querySelectorAll<HTMLElement>('[data-velum-thumb-key]'),
+    );
+    if (tileElements.length === 0) {
+      return;
+    }
+
+    if (typeof IntersectionObserver === 'undefined') {
+      tileElements.forEach((el, idx) => {
+        const itemKey = el.dataset.velumThumbKey;
+        if (!itemKey || thumbnailsRef.current[itemKey]) return;
+        const job = descriptorsRef.current.get(itemKey);
+        if (job) {
+          requestPresetThumbnail(job, idx * 10, scheduleThumbUpdate);
+        }
+      });
+      return;
+    }
+
+    const isHorizontalScroll = stripEl.scrollWidth > stripEl.clientWidth + 4;
+    const observerRoot = isHorizontalScroll ? stripEl : null;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const rootRect =
+          observerRoot?.getBoundingClientRect() ??
+          entries[0]?.rootBounds ?? {
+            left: 0,
+            top: 0,
+            width: typeof window !== 'undefined' ? window.innerWidth : 390,
+            height: typeof window !== 'undefined' ? window.innerHeight : 844,
+          };
+        const centerX = rootRect.left + rootRect.width * 0.5;
+        const centerY = rootRect.top + rootRect.height * 0.5;
+
+        for (const entry of entries) {
+          const itemKey = (entry.target as HTMLElement).dataset.velumThumbKey;
+          if (!itemKey) continue;
+          const job = descriptorsRef.current.get(itemKey);
+          if (!job) continue;
+
+          if (entry.isIntersecting) {
+            if (thumbnailsRef.current[itemKey]) continue;
+            const rect = entry.boundingClientRect;
+            const tileX = rect.left + rect.width * 0.5;
+            const tileY = rect.top + rect.height * 0.5;
+            const dist = Math.abs(tileX - centerX) + Math.abs(tileY - centerY);
+            requestPresetThumbnail(job, dist, scheduleThumbUpdate);
+          } else if (!thumbnailsRef.current[itemKey]) {
+            cancelPendingThumbnail(job.cacheKey);
+          }
+        }
+      },
+      {
+        root: observerRoot,
+        rootMargin: '180px',
+        threshold: 0.01,
+      },
+    );
+
+    for (const el of tileElements) {
+      observer.observe(el);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [
+    category,
+    tileDescriptors,
+    favoriteSet,
+    showOriginalTile,
+    scheduleThumbUpdate,
+  ]);
+
   return (
     <div className="space-y-4">
       {/* Category filter strip */}
@@ -439,61 +535,63 @@ export const FiltersPanel = memo(function FiltersPanel({
         visibleBuiltinFilters.length > 0 ||
         visibleCustomLuts.length > 0) && (
         <div
+          ref={stripRef}
           data-velum-preset-strip="true"
           className="flex lg:grid lg:grid-cols-3 gap-2.5 overflow-x-auto lg:overflow-visible pb-1"
         >
           {showOriginalTile ? (
             <FilterTile
+              itemKey="__original__"
               label={t('filter.none')}
               thumbUrl={thumbnails['__original__']}
               active={edit.filter.id === null && activeLookId === null}
               favorite={false}
               canFavorite={false}
-              onSelect={() => {
-                setActiveLookId(null);
-                onCommit(createDefaultEdit());
-              }}
+              onSelectKey={handleSelectTile}
             />
           ) : null}
 
           {visibleLooks.map((look) => (
             <FilterTile
               key={look.id}
+              itemKey={look.id}
               label={locale === 'es' ? look.labelEs : look.labelEn}
               tag={locale === 'es' ? look.tagEs : look.tagEn}
               thumbUrl={thumbnails[look.id]}
               active={activeLookId === look.id}
               favorite={false}
               canFavorite={false}
-              onSelect={() => handleSelectLook(look)}
+              onSelectKey={handleSelectTile}
             />
           ))}
 
           {visibleBuiltinFilters.map((item) => (
             <FilterTile
               key={item.id}
+              itemKey={item.id}
               label={locale === 'es' ? item.labelEs : item.labelEn}
               thumbUrl={thumbnails[item.id]}
               active={activeLookId === null && edit.filter.id === item.id}
               favorite={favoriteSet.has(item.id)}
               canFavorite
               favoriteAriaLabel={t('filter.favorite')}
-              onSelect={() => handleSelectFilter(item.id)}
-              onToggleFavorite={() => onToggleFavorite(item.id)}
+              onSelectKey={handleSelectTile}
+              onToggleFavoriteKey={handleToggleFavoriteTile}
             />
           ))}
 
           {visibleCustomLuts.map((lut) => (
             <FilterTile
               key={lut.id}
+              itemKey={lut.id}
               label={lut.title}
               thumbUrl={thumbnails[lut.id]}
               active={activeLookId === null && edit.filter.id === lut.id}
               favorite={favoriteSet.has(lut.id)}
               canFavorite
               favoriteAriaLabel={t('filter.favorite')}
-              onSelect={() => handleSelectFilter(lut.id)}
-              onToggleFavorite={() => onToggleFavorite(lut.id)}
+              onSelectKey={handleSelectTile}
+              onToggleFavoriteKey={handleToggleFavoriteTile}
             />
           ))}
         </div>
@@ -703,6 +801,7 @@ export const FiltersPanel = memo(function FiltersPanel({
 });
 
 interface FilterTileProps {
+  itemKey: string;
   label: string;
   tag?: string;
   thumbUrl?: string;
@@ -710,11 +809,12 @@ interface FilterTileProps {
   favorite: boolean;
   canFavorite: boolean;
   favoriteAriaLabel?: string;
-  onSelect: () => void;
-  onToggleFavorite?: () => void;
+  onSelectKey: (itemKey: string) => void;
+  onToggleFavoriteKey?: (itemKey: string) => void;
 }
 
-function FilterTile({
+const FilterTile = memo(function FilterTile({
+  itemKey,
   label,
   tag,
   thumbUrl,
@@ -722,11 +822,14 @@ function FilterTile({
   favorite,
   canFavorite,
   favoriteAriaLabel,
-  onSelect,
-  onToggleFavorite,
+  onSelectKey,
+  onToggleFavoriteKey,
 }: FilterTileProps) {
   return (
-    <div className="relative shrink-0 w-[78px] lg:w-auto flex flex-col gap-1">
+    <div
+      data-velum-thumb-key={itemKey}
+      className="relative shrink-0 w-[78px] lg:w-auto flex flex-col gap-1"
+    >
       <div
         className={[
           'relative aspect-[4/5] w-full bg-[#E4E4E0]/40 overflow-hidden',
@@ -737,7 +840,7 @@ function FilterTile({
       >
         <button
           type="button"
-          onClick={onSelect}
+          onClick={() => onSelectKey(itemKey)}
           className="block w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-1"
           aria-pressed={active}
         >
@@ -757,12 +860,12 @@ function FilterTile({
           </span>
         ) : null}
 
-        {canFavorite && onToggleFavorite ? (
+        {canFavorite && onToggleFavoriteKey ? (
           <button
             type="button"
             onClick={(event) => {
               event.stopPropagation();
-              onToggleFavorite();
+              onToggleFavoriteKey(itemKey);
             }}
             aria-label={favoriteAriaLabel}
             aria-pressed={favorite}
@@ -796,4 +899,4 @@ function FilterTile({
       </span>
     </div>
   );
-}
+});
