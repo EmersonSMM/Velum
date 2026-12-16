@@ -193,11 +193,22 @@ export function EditorView({
         idleSyncTimerRef.current = null;
       }
       const t0 = performance.now();
+      const prevEdit = editRef.current;
       const cloned = cloneEdit(nextEdit);
       editRef.current = cloned;
       setEdit(cloned);
+
       const lut = resolveFilterLut(cloned.filter.id, customLutsRef.current);
-      canvasHandleRef.current?.renderFull(cloned, lut);
+      const isPresetSwitch =
+        cloned.filter.id !== prevEdit.filter.id ||
+        cloned.effects.lightLeak.id !== prevEdit.effects.lightLeak.id ||
+        cloned.effects.texture.id !== prevEdit.effects.texture.id;
+      if (isPresetSwitch) {
+        canvasHandleRef.current?.renderFastTransition(cloned, lut);
+      } else {
+        canvasHandleRef.current?.renderFull(cloned, lut);
+      }
+
       historyRef.current.push(cloned);
       syncHistoryMeta();
       schedulePersist(cloned);

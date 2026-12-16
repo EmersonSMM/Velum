@@ -17,6 +17,7 @@ export interface EditorCanvasProps {
 
 export interface EditorCanvasHandle {
   renderInteractive: (nextEdit: VelumEditDocument, nextLut: LutPayload | null) => void;
+  renderFastTransition: (nextEdit: VelumEditDocument, nextLut: LutPayload | null) => void;
   renderFull: (nextEdit: VelumEditDocument, nextLut: LutPayload | null) => void;
 }
 
@@ -35,6 +36,7 @@ interface DecodedDualPreview {
 }
 
 const INTERACTIVE_REFINE_DELAY_MS = 140;
+const PRESET_REFINE_DELAY_MS = 48;
 const INTERACTIVE_MAX_LONG_EDGE = 1024;
 const PREVIEW_MAX_LONG_EDGE = 1600;
 
@@ -157,6 +159,8 @@ export const EditorCanvas = memo(
   const interactiveScaleRef = useRef<number>(0.72);
   const pendingQualityRef = useRef<'interactive' | 'full'>('full');
   const refineTimerRef = useRef<number | null>(null);
+  const lastImperativeEditRef = useRef<VelumEditDocument | null>(null);
+  const prevNonEditKeyRef = useRef<string>('');
   const [decodedReady, setDecodedReady] = useState(0);
   const [texturesReady, setTexturesReady] = useState(0);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -280,6 +284,7 @@ export const EditorCanvas = memo(
       return {
         renderInteractive: (nextEdit, nextLut) => {
           preloadUncachedOverlays(nextEdit);
+          lastImperativeEditRef.current = nextEdit;
           latestRenderParamsRef.current = {
             ...latestRenderParamsRef.current,
             edit: nextEdit,
@@ -297,8 +302,29 @@ export const EditorCanvas = memo(
             scheduleRafRender();
           }, INTERACTIVE_REFINE_DELAY_MS);
         },
+        renderFastTransition: (nextEdit, nextLut) => {
+          preloadUncachedOverlays(nextEdit);
+          lastImperativeEditRef.current = nextEdit;
+          latestRenderParamsRef.current = {
+            ...latestRenderParamsRef.current,
+            edit: nextEdit,
+            lut: nextLut,
+          };
+          pendingQualityRef.current = 'interactive';
+          scheduleRafRender();
+
+          if (refineTimerRef.current !== null) {
+            window.clearTimeout(refineTimerRef.current);
+          }
+          refineTimerRef.current = window.setTimeout(() => {
+            refineTimerRef.current = null;
+            pendingQualityRef.current = 'full';
+            scheduleRafRender();
+          }, PRESET_REFINE_DELAY_MS);
+        },
         renderFull: (nextEdit, nextLut) => {
           preloadUncachedOverlays(nextEdit);
+          lastImperativeEditRef.current = nextEdit;
           if (refineTimerRef.current !== null) {
             window.clearTimeout(refineTimerRef.current);
             refineTimerRef.current = null;
@@ -448,6 +474,17 @@ export const EditorCanvas = memo(
 
   // Schedule coalesced full-quality RAF render whenever committed edit/LUT/original toggle/decoded preview/textures update.
   useEffect(() => {
+    const nonEditKey = `${photo.id}|${decodedReady}|${texturesReady}|${showingOriginal ? 1 : 0}`;
+    const nonEditChanged = prevNonEditKeyRef.current !== nonEditKey;
+    prevNonEditKeyRef.current = nonEditKey;
+
+    // Avoid overriding an immediate imperative fast-transition or full render from the same commit.
+    if (!nonEditChanged && lastImperativeEditRef.current === edit) {
+      lastImperativeEditRef.current = null;
+      return;
+    }
+    lastImperativeEditRef.current = null;
+
     if (refineTimerRef.current !== null) {
       window.clearTimeout(refineTimerRef.current);
       refineTimerRef.current = null;

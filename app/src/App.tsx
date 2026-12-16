@@ -11,6 +11,7 @@ import { preloadEditTextures } from './core/overlays/textureLoader';
 import { isPerfDebugEnabled, perfMonitor } from './core/perf/perfMonitor';
 import { generateTestPhotoFile } from './core/perf/stressBenchmark';
 import { Canvas2DPipelineRenderer } from './core/pipeline/canvas2dRenderer';
+import { evictPhotoThumbnails } from './core/thumbnails/presetThumbnailService';
 import {
   batchUpdatePhotoEdits,
   deleteCustomLut,
@@ -378,6 +379,7 @@ export function App() {
       return;
     }
     await deletePhotos(photoIds);
+    void evictPhotoThumbnails(photoIds);
     const idSet = new Set(photoIds);
     setPhotos((prev) => prev.filter((p) => !idSet.has(p.id)));
     setEditingPhotoId((curr) => (curr && idSet.has(curr) ? null : curr));
