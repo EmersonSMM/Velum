@@ -1,6 +1,7 @@
 import { preloadEditTextures } from '../overlays/textureLoader';
 import { Canvas2DPipelineRenderer } from '../pipeline/canvas2dRenderer';
 import { createPipelineRenderer } from '../pipeline/createRenderer';
+import { computeGeometryLayout } from '../pipeline/geometry';
 import type {
   ImagePipelineRenderer,
   LutPayload,
@@ -13,6 +14,7 @@ import type {
   WorkerLutMessage,
 } from '../pipeline/types';
 import { PipelineRenderError } from '../pipeline/webgl2Renderer';
+import { executeTiledExport, shouldUseTiledExport } from './tiledExport';
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -126,19 +128,34 @@ async function handleExportPhoto(
     });
 
     const activeRenderer = getOrCreateRenderer();
+    const layout = computeGeometryLayout(
+      bitmap.width,
+      bitmap.height,
+      request.edit.geometry,
+      maxDimension,
+    );
     let result: RenderBlobOutput;
-    try {
-      result = await activeRenderer.renderToBlob(buildInput(), request.exportOptions);
-    } catch (error) {
-      if (
-        activeRenderer.backend === 'webgl2' &&
-        error instanceof PipelineRenderError &&
-        (error.code === 'CONTEXT_LOST' || error.code === 'TEXTURE_LIMIT_EXCEEDED')
-      ) {
-        const fallback = switchToCanvas2DFallback();
-        result = await fallback.renderToBlob(buildInput(), request.exportOptions);
-      } else {
-        throw error;
+
+    if (shouldUseTiledExport(layout.width, layout.height, activeRenderer.capabilities.maxTextureSize)) {
+      result = await executeTiledExport(buildInput(), request.exportOptions, {
+        isCancelled: () => cancelledRequestIds.has(id),
+      });
+    } else {
+      try {
+        result = await activeRenderer.renderToBlob(buildInput(), request.exportOptions);
+      } catch (error) {
+        if (
+          error instanceof PipelineRenderError &&
+          (error.code === 'CONTEXT_LOST' ||
+            error.code === 'TEXTURE_LIMIT_EXCEEDED' ||
+            error.code === 'OUT_OF_MEMORY')
+        ) {
+          result = await executeTiledExport(buildInput(), request.exportOptions, {
+            isCancelled: () => cancelledRequestIds.has(id),
+          });
+        } else {
+          throw error;
+        }
       }
     }
 
@@ -158,6 +175,10 @@ async function handleExportPhoto(
       durationMs: result.durationMs,
     });
   } catch (error) {
+    if (error instanceof PipelineRenderError && error.code === 'CANCELLED') {
+      postResponse({ id, type: 'cancelled' });
+      return;
+    }
     const classified = classifyError(error);
     postResponse({
       id,
@@ -234,6 +255,10 @@ async function handleRenderPreview(
       [output.bitmap],
     );
   } catch (error) {
+    if (error instanceof PipelineRenderError && error.code === 'CANCELLED') {
+      postResponse({ id, type: 'cancelled' });
+      return;
+    }
     const classified = classifyError(error);
     postResponse({
       id,

@@ -173,6 +173,7 @@ export const MESSAGES = {
     'export.count': '{count} fotos',
     'export.done': 'Exportación lista',
     'export.error': 'Error al exportar',
+    'export.retry': 'Reintentar',
 
     // Styleguide
     'styleguide.title': 'Sistema visual',
@@ -357,6 +358,7 @@ export const MESSAGES = {
     'export.count': '{count} photos',
     'export.done': 'Export ready',
     'export.error': 'Export failed',
+    'export.retry': 'Retry',
 
     // Styleguide
     'styleguide.title': 'Visual System',

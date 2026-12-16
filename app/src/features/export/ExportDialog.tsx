@@ -45,8 +45,18 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
       abortRef.current = null;
     }
     setExporting(false);
+    setProgress(0);
     onClose();
   }, [onClose]);
+
+  const handleCancelExport = useCallback(() => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    setExporting(false);
+    setProgress(0);
+  }, []);
 
   useEffect(() => {
     if (!open) {
@@ -124,9 +134,11 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
 
   const primaryLabel = exporting
     ? `${t('export.processing')} ${Math.round(progress * 100)}%`
-    : isBatch
-      ? `${t('export.downloadZip')} (${photos.length})`
-      : t('export.download');
+    : errorMessage
+      ? t('export.retry')
+      : isBatch
+        ? `${t('export.downloadZip')} (${photos.length})`
+        : t('export.download');
 
   return (
     <div
@@ -237,6 +249,16 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
         ) : null}
 
         <div className="flex items-center gap-2 pt-1">
+          {exporting ? (
+            <Button
+              variant="secondary"
+              size="lg"
+              className="uppercase tracking-[0.06em] text-[11px]"
+              onClick={handleCancelExport}
+            >
+              {t('editor.cancel')}
+            </Button>
+          ) : null}
           <Button
             variant="primary"
             size="lg"

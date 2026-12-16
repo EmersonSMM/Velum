@@ -227,27 +227,22 @@ export async function encodeCanvasToBlob(
   });
 }
 
-/**
- * Execute Stage 1 (Geometry): crop, 90-degree rotation, horizon straighten with
- * auto-inscribed scale, horizontal/vertical flips, and optional long-edge capping
- * in a single high-quality Canvas2D resampling pass.
- */
-export function renderGeometryStage(
+function applyGeometryAndDraw(
+  ctx: SurfaceContext2D,
   source: RenderSource,
-  sourceWidth: number,
-  sourceHeight: number,
+  layout: GeometryLayout,
   geometry: GeometryEdit,
-  maxDimension?: number,
-  createCanvas: CanvasFactory = createDefaultCanvas,
-): GeometryStageResult {
-  const layout = computeGeometryLayout(sourceWidth, sourceHeight, geometry, maxDimension);
-  const canvas = createCanvas(layout.width, layout.height);
-  const ctx = getContext2D(canvas, { willReadFrequently: true });
-
+  offsetX = 0,
+  offsetY = 0,
+): void {
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   if ('imageSmoothingQuality' in ctx) {
     ctx.imageSmoothingQuality = 'high';
+  }
+
+  if (offsetX !== 0 || offsetY !== 0) {
+    ctx.translate(-offsetX, -offsetY);
   }
 
   const scaleX = layout.width / layout.cropPixels.width;
@@ -285,6 +280,49 @@ export function renderGeometryStage(
     layout.sourceHeight,
   );
   ctx.restore();
+}
 
+/**
+ * Execute Stage 1 (Geometry): crop, 90-degree rotation, horizon straighten with
+ * auto-inscribed scale, horizontal/vertical flips, and optional long-edge capping
+ * in a single high-quality Canvas2D resampling pass.
+ */
+export function renderGeometryStage(
+  source: RenderSource,
+  sourceWidth: number,
+  sourceHeight: number,
+  geometry: GeometryEdit,
+  maxDimension?: number,
+  createCanvas: CanvasFactory = createDefaultCanvas,
+): GeometryStageResult {
+  const layout = computeGeometryLayout(sourceWidth, sourceHeight, geometry, maxDimension);
+  const canvas = createCanvas(layout.width, layout.height);
+  const ctx = getContext2D(canvas, { willReadFrequently: true });
+  applyGeometryAndDraw(ctx, source, layout, geometry, 0, 0);
   return { canvas, layout };
+}
+
+/**
+ * Render a single padded Stage 1 output tile into a reused `targetCanvas` so
+ * 48 MP+ exports never allocate a full-resolution intermediate geometry buffer.
+ */
+export function renderGeometryTile(
+  source: RenderSource,
+  layout: GeometryLayout,
+  geometry: GeometryEdit,
+  tileX: number,
+  tileY: number,
+  tileWidth: number,
+  tileHeight: number,
+  targetCanvas: SurfaceCanvas,
+): void {
+  const safeW = Math.max(1, Math.round(tileWidth));
+  const safeH = Math.max(1, Math.round(tileHeight));
+  if (targetCanvas.width !== safeW || targetCanvas.height !== safeH) {
+    targetCanvas.width = safeW;
+    targetCanvas.height = safeH;
+  }
+  const ctx = getContext2D(targetCanvas, { willReadFrequently: true });
+  ctx.clearRect(0, 0, safeW, safeH);
+  applyGeometryAndDraw(ctx, source, layout, geometry, tileX, tileY);
 }

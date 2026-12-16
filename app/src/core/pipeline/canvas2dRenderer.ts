@@ -20,10 +20,18 @@ import {
   type RendererCapabilities,
 } from './types';
 
+export interface TilePixelContext {
+  fullWidth: number;
+  fullHeight: number;
+  offsetX: number;
+  offsetY: number;
+}
+
 export interface ProcessPixelsOptions {
   lut?: LutPayload | null;
   grainSeed?: string;
   bypassEdits?: boolean;
+  tileContext?: TilePixelContext;
 }
 
 const LUMA_R = 0.2126;
@@ -267,7 +275,11 @@ export function processPixels(
   }
 
   const pixelCount = width * height;
-  const scaleFactor = Math.max(width, height) / REFERENCE_LONG_EDGE_PX;
+  const fullW = options.tileContext?.fullWidth ?? width;
+  const fullH = options.tileContext?.fullHeight ?? height;
+  const offsetX = options.tileContext?.offsetX ?? 0;
+  const offsetY = options.tileContext?.offsetY ?? 0;
+  const scaleFactor = Math.max(fullW, fullH) / REFERENCE_LONG_EDGE_PX;
   const adj = edit.adjust;
   const fx = edit.effects;
 
@@ -362,16 +374,16 @@ export function processPixels(
   const halationAmount = clamp01(fx.halation.amount / 100) * 1.45;
 
   const tmpRgb: [number, number, number] = [0, 0, 0];
-  const invW = width > 0 ? 1 / width : 1;
-  const invH = height > 0 ? 1 / height : 1;
+  const invW = fullW > 0 ? 1 / fullW : 1;
+  const invH = fullH > 0 ? 1 / fullH : 1;
 
   const sampleAberratedAt = (px: number, py: number, target: [number, number, number]): void => {
     if (!hasAberration) {
       sampleRgbBilinear(sourceRgba, width, height, px, py, target);
       return;
     }
-    const uvX = (px + 0.5) * invW - 0.5;
-    const uvY = (py + 0.5) * invH - 0.5;
+    const uvX = (px + offsetX + 0.5) * invW - 0.5;
+    const uvY = (py + offsetY + 0.5) * invH - 0.5;
     const dist = Math.hypot(uvX, uvY);
     if (dist <= 1e-5) {
       sampleRgbBilinear(sourceRgba, width, height, px, py, target);
@@ -387,7 +399,7 @@ export function processPixels(
   };
 
   for (let y = 0; y < height; y++) {
-    const vNorm = (y + 0.5) * invH;
+    const vNorm = (y + offsetY + 0.5) * invH;
     const dyVig = (vNorm - 0.5) * 2;
     const rowOffset = y * width;
 
@@ -530,7 +542,7 @@ export function processPixels(
 
       // Stage 3h: Radial vignette
       if (hasVignette) {
-        const uNorm = (x + 0.5) * invW;
+        const uNorm = (x + offsetX + 0.5) * invW;
         const dxVig = (uNorm - 0.5) * 2;
         const r2 = dxVig * dxVig + dyVig * dyVig;
         const falloff = smoothstep(0.28, 1.85, r2);
@@ -549,8 +561,8 @@ export function processPixels(
 
       // Stage 4: Deterministic procedural film grain
       if (hasGrain) {
-        const gx = Math.floor((x + 0.5) / grainPx);
-        const gy = Math.floor((y + 0.5) / grainPx);
+        const gx = Math.floor((x + offsetX + 0.5) / grainPx);
+        const gy = Math.floor((y + offsetY + 0.5) / grainPx);
         const lum = clamp01(r * LUMA_R + g * LUMA_G + b * LUMA_B);
         const midWeight = 0.45 + 0.55 * (1 - Math.abs(2 * lum - 1));
         const amp = grainAmpBase * midWeight;

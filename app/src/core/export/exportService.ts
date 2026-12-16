@@ -1,17 +1,22 @@
 import { zipSync } from 'fflate';
 import { preloadEditTextures } from '../overlays/textureLoader';
 import { createPipelineRenderer } from '../pipeline/createRenderer';
+import { computeGeometryLayout } from '../pipeline/geometry';
 import type {
   ImagePipelineRenderer,
   LutPayload,
   RenderBackend,
+  RenderBlobOutput,
+  RenderInput,
   RenderSource,
   RenderStage,
   RenderWorkerRequest,
   RenderWorkerResponse,
   WorkerLutMessage,
 } from '../pipeline/types';
+import { PipelineRenderError } from '../pipeline/webgl2Renderer';
 import type { ExportFormat, ExportOptions, VelumPhotoRecord } from '../types/edit';
+import { executeTiledExport, shouldUseTiledExport } from './tiledExport';
 
 export interface ExportProgressEvent {
   photoId: string;
@@ -187,7 +192,13 @@ function runWorkerExport(
       totalPhotos === 1 ? options.filenameBase : undefined,
     );
 
+    let abortFallbackTimer: number | null = null;
+
     const cleanupListeners = (): void => {
+      if (abortFallbackTimer !== null) {
+        clearTimeout(abortFallbackTimer);
+        abortFallbackTimer = null;
+      }
       worker.removeEventListener('message', handleMessage);
       worker.removeEventListener('error', handleError);
       signal?.removeEventListener('abort', handleAbort);
@@ -200,6 +211,12 @@ function runWorkerExport(
         targetRequestId: requestId,
       };
       worker.postMessage(cancelMsg);
+      if (abortFallbackTimer === null) {
+        abortFallbackTimer = setTimeout(() => {
+          cleanupListeners();
+          reject(new DOMException('Export cancelled.', 'AbortError'));
+        }, 300) as unknown as number;
+      }
     };
 
     const handleMessage = (event: MessageEvent<RenderWorkerResponse>): void => {
@@ -299,30 +316,65 @@ async function runMainThreadExport(
 
     await preloadEditTextures(photo.edit);
     const maxDimension = options.resolution === 'web-2048' ? 2048 : undefined;
-    const output = await renderer.renderToBlob(
-      {
-        source: decoded.source,
-        sourceWidth: decoded.width,
-        sourceHeight: decoded.height,
-        edit: photo.edit,
-        mode: 'export',
-        maxDimension,
-        lut,
-        capturedAt: photo.capturedAt,
-        grainSeed: photo.id,
-        onProgress: (event) => {
-          onProgress?.({
-            photoId: photo.id,
-            photoIndex,
-            totalPhotos,
-            stage: event.stage,
-            photoProgress: event.progress,
-            overallProgress: (photoIndex + event.progress) / totalPhotos,
-          });
-        },
+    const renderInput: RenderInput = {
+      source: decoded.source,
+      sourceWidth: decoded.width,
+      sourceHeight: decoded.height,
+      edit: photo.edit,
+      mode: 'export',
+      maxDimension,
+      lut,
+      capturedAt: photo.capturedAt,
+      grainSeed: photo.id,
+      onProgress: (event) => {
+        onProgress?.({
+          photoId: photo.id,
+          photoIndex,
+          totalPhotos,
+          stage: event.stage,
+          photoProgress: event.progress,
+          overallProgress: (photoIndex + event.progress) / totalPhotos,
+        });
       },
-      options,
+    };
+
+    const layout = computeGeometryLayout(
+      decoded.width,
+      decoded.height,
+      photo.edit.geometry,
+      maxDimension,
     );
+
+    let output: RenderBlobOutput;
+    try {
+      if (shouldUseTiledExport(layout.width, layout.height, renderer.capabilities.maxTextureSize)) {
+        output = await executeTiledExport(renderInput, options, {
+          isCancelled: () => Boolean(signal?.aborted),
+        });
+      } else {
+        try {
+          output = await renderer.renderToBlob(renderInput, options);
+        } catch (error) {
+          if (
+            error instanceof PipelineRenderError &&
+            (error.code === 'CONTEXT_LOST' ||
+              error.code === 'TEXTURE_LIMIT_EXCEEDED' ||
+              error.code === 'OUT_OF_MEMORY')
+          ) {
+            output = await executeTiledExport(renderInput, options, {
+              isCancelled: () => Boolean(signal?.aborted),
+            });
+          } else {
+            throw error;
+          }
+        }
+      }
+    } catch (error) {
+      if (error instanceof PipelineRenderError && error.code === 'CANCELLED') {
+        throw new DOMException('Export cancelled.', 'AbortError');
+      }
+      throw error;
+    }
 
     return {
       blob: output.blob,
