@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Button } from '../../components/ui';
 import { useI18n } from '../../i18n/I18nContext';
 
@@ -13,7 +14,7 @@ export interface BatchActionBarProps {
   onDeselectAll: () => void;
 }
 
-export function BatchActionBar({
+export const BatchActionBar = memo(function BatchActionBar({
   selectedCount,
   hasCopiedEdit,
   copiedFeedback = false,
@@ -123,4 +124,4 @@ export function BatchActionBar({
       </div>
     </div>
   );
-}
+});

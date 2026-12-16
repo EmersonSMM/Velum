@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { memo, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { selectLibraryBaseBlob } from '../../core/thumbnails/libraryThumbPolicy';
 import type { VelumPhotoRecord } from '../../core/types/edit';
 import { isEditModified } from '../../core/utils/editDiff';
 import { useI18n } from '../../i18n/I18nContext';
@@ -15,6 +16,7 @@ export interface MasonryGridProps {
 
 const LONG_PRESS_MS = 450;
 const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
+const LIBRARY_WINDOW_STEP = 36;
 
 interface MasonryTileProps {
   photo: VelumPhotoRecord;
@@ -26,7 +28,7 @@ interface MasonryTileProps {
   onToggleSelect: (photoId: string) => void;
 }
 
-function MasonryTile({
+const MasonryTile = memo(function MasonryTile({
   photo,
   selected,
   selectionMode,
@@ -36,6 +38,7 @@ function MasonryTile({
   onToggleSelect,
 }: MasonryTileProps) {
   const { t } = useI18n();
+  const baseThumbBlob = selectLibraryBaseBlob(photo);
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const pressOriginRef = useRef<{ x: number; y: number } | null>(null);
@@ -47,13 +50,13 @@ function MasonryTile({
       return;
     }
 
-    const objectUrl = URL.createObjectURL(photo.previewBlob);
+    const objectUrl = URL.createObjectURL(baseThumbBlob);
     setFallbackUrl(objectUrl);
 
     return () => {
       URL.revokeObjectURL(objectUrl);
     };
-  }, [photo.previewBlob, renderedUrl]);
+  }, [baseThumbBlob, renderedUrl]);
 
   useEffect(() => {
     return () => {
@@ -113,6 +116,11 @@ function MasonryTile({
   const imageSrc = renderedUrl ?? fallbackUrl ?? undefined;
   const aspectRatio =
     photo.width > 0 && photo.height > 0 ? `${photo.width} / ${photo.height}` : '4 / 5';
+  const intrinsicW = 200;
+  const intrinsicH =
+    photo.width > 0 && photo.height > 0
+      ? Math.max(80, Math.round((intrinsicW * photo.height) / photo.width))
+      : 250;
 
   const showTopLeftPill = Boolean(filterLabel) || modified;
 
@@ -120,6 +128,11 @@ function MasonryTile({
     <article
       className="break-inside-avoid mb-3 sm:mb-4 group relative bg-[#FFFFFF]"
       data-selected={selected ? 'true' : undefined}
+      style={{
+        contentVisibility: 'auto',
+        containIntrinsicSize: `${intrinsicW}px ${intrinsicH}px`,
+        contain: 'layout style',
+      }}
     >
       <div
         className="relative w-full overflow-hidden bg-[#E4E4E0]/40"
@@ -229,9 +242,9 @@ function MasonryTile({
       </div>
     </article>
   );
-}
+});
 
-export function MasonryGrid({
+export const MasonryGrid = memo(function MasonryGrid({
   photos,
   selectedIds,
   selectionMode,
@@ -241,6 +254,39 @@ export function MasonryGrid({
   onToggleSelect,
 }: MasonryGridProps) {
   const { t } = useI18n();
+  const [visibleCount, setVisibleCount] = useState(LIBRARY_WINDOW_STEP);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (photos.length <= LIBRARY_WINDOW_STEP && visibleCount !== LIBRARY_WINDOW_STEP) {
+      setVisibleCount(LIBRARY_WINDOW_STEP);
+    }
+  }, [photos.length, visibleCount]);
+
+  useEffect(() => {
+    if (visibleCount >= photos.length) {
+      return;
+    }
+    const sentinel = sentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') {
+      setVisibleCount(photos.length);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((curr) => Math.min(photos.length, curr + LIBRARY_WINDOW_STEP));
+        }
+      },
+      { rootMargin: '600px' },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [visibleCount, photos.length]);
+
+  const visiblePhotos = photos.length > visibleCount ? photos.slice(0, visibleCount) : photos;
 
   return (
     <section
@@ -248,7 +294,7 @@ export function MasonryGrid({
       className="w-full bg-[#FAFAF8] px-3 sm:px-5 pt-4 sm:pt-5 pb-6"
     >
       <div className="columns-2 sm:columns-3 lg:columns-4 xl:columns-5 gap-3 sm:gap-4">
-        {photos.map((photo) => {
+        {visiblePhotos.map((photo) => {
           const activeFilterId =
             photo.edit.filter.id && photo.edit.filter.intensity > 1e-6
               ? photo.edit.filter.id
@@ -271,6 +317,10 @@ export function MasonryGrid({
           );
         })}
       </div>
+
+      {visibleCount < photos.length ? (
+        <div ref={sentinelRef} aria-hidden="true" className="h-8 w-full" />
+      ) : null}
     </section>
   );
-}
+});
