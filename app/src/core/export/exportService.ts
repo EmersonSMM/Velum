@@ -1,4 +1,3 @@
-import { zipSync } from 'fflate';
 import { preloadEditTextures } from '../overlays/textureLoader';
 import { createPipelineRenderer } from '../pipeline/createRenderer';
 import { computeGeometryLayout } from '../pipeline/geometry';
@@ -17,6 +16,7 @@ import type {
 import { PipelineRenderError } from '../pipeline/webgl2Renderer';
 import type { ExportFormat, ExportOptions, VelumPhotoRecord } from '../types/edit';
 import { executeTiledExport, shouldUseTiledExport } from './tiledExport';
+import { StreamingZipBuilder } from './zipBuilder';
 
 export interface ExportProgressEvent {
   photoId: string;
@@ -457,7 +457,8 @@ export async function exportSinglePhoto(
 
 /**
  * Export one or more photos sequentially with per-photo progress reporting.
- * Packages 2+ exported photos into `velum-export-YYYYMMDD.zip` via `fflate`'s `zipSync`.
+ * Packages 2+ exported photos into `velum-export-YYYYMMDD.zip`, streaming each photo into the
+ * archive so memory stays flat regardless of how many photos are exported.
  */
 export async function exportBatchPhotos(
   photos: readonly VelumPhotoRecord[],
@@ -496,7 +497,7 @@ export async function exportBatchPhotos(
     }
   }
 
-  const entries: Record<string, Uint8Array> = {};
+  const zipBuilder = new StreamingZipBuilder();
   const usedNames = new Set<string>();
 
   try {
@@ -558,8 +559,12 @@ export async function exportBatchPhotos(
       }
 
       const uniqueName = deduplicateFilename(result.filename, usedNames);
-      entries[uniqueName] = new Uint8Array(await result.blob.arrayBuffer());
+      // Each photo goes straight into the archive and is released before the next one starts.
+      await zipBuilder.addBlob(uniqueName, result.blob);
     }
+  } catch (error) {
+    zipBuilder.discard();
+    throw error;
   } finally {
     if (worker) {
       const disposeMsg: RenderWorkerRequest = { id: nextRequestId(), type: 'dispose' };
@@ -569,9 +574,7 @@ export async function exportBatchPhotos(
     mainRenderer?.dispose();
   }
 
-  // Store-level ZIP (level 0) avoids re-compressing already-compressed JPEG/PNG bytes.
-  const zipped = zipSync(entries, { level: 0 });
-  const zipBlob = new Blob([new Uint8Array(zipped)], { type: 'application/zip' });
+  const zipBlob = zipBuilder.finish();
 
   return {
     blob: zipBlob,

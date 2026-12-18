@@ -37,7 +37,8 @@ Rendimiento:
    Pendiente: probar con fotos reales de 24-48 MP en un iPhone.
 2. Cada guardado reescribe el registro completo de la foto, incluido el original
    (`core/storage/db.ts`). Separar binarios y documento de edición.
-3. El ZIP por lotes mantiene varias copias en memoria (`core/export/exportService.ts`).
+3. (Hecho) El ZIP por lotes se arma en streaming (`core/export/zipBuilder.ts`): cada foto pasa al
+   archivo y se libera antes de la siguiente. Pendiente: medir pico de memoria con 20+ fotos grandes en iPhone.
 4. Menores: JavaScript sin dividir, texturas decodificadas que no se liberan, los 50 LUT se
    generan al abrir Filtros, `sampleLut3D` asigna memoria en cada píxel.
 
