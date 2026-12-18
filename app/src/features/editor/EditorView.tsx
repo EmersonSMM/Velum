@@ -480,7 +480,7 @@ export function EditorView({
         />
 
         {/* Controls Panel (Bottom dock on mobile, fixed 340px right sidebar on desktop) */}
-        <aside className="shrink-0 lg:h-full lg:min-h-0 bg-[#FFFFFF] border-t lg:border-t-0 lg:border-l border-[#E4E4E0] flex flex-col">
+        <aside className="shrink-0 lg:h-full lg:min-h-0 bg-[#FFFFFF] border-t lg:border-t-0 lg:border-l border-[#E4E4E0] flex flex-col pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:p-0">
           <div className="px-4 pt-3 pb-2.5 border-b border-[#E4E4E0] flex items-center justify-between gap-2">
             <TabBoxBar
               ariaLabel={t('nav.editor')}
@@ -491,7 +491,7 @@ export function EditorView({
             />
           </div>
 
-          <div className="px-4 py-3 overflow-y-auto max-h-[38dvh] lg:max-h-none lg:flex-1">
+          <div className="px-4 py-3 overflow-y-auto h-[32dvh] lg:h-auto lg:flex-1">
             {renderPanelContent()}
           </div>
         </aside>

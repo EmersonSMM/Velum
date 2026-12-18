@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PerfDebugOverlay } from './components/debug/PerfDebugOverlay';
 import { Button } from './components/ui';
 import { BUILTIN_FILTERS, resolveFilterLut } from './core/filters/catalog';
@@ -41,11 +41,19 @@ import type {
   VelumPresetRecord,
 } from './core/types/edit';
 import { cloneEdit, isEditModified } from './core/utils/editDiff';
-import { EditorView } from './features/editor/EditorView';
-import { ExportDialog } from './features/export/ExportDialog';
 import { LibraryView } from './features/library/LibraryView';
 import { useI18n } from './i18n/I18nContext';
-import { StyleguidePage } from './pages/StyleguidePage';
+
+// Cargados bajo demanda: la galería abre más rápido y se usa menos memoria.
+const EditorView = lazy(() =>
+  import('./features/editor/EditorView').then((m) => ({ default: m.EditorView })),
+);
+const ExportDialog = lazy(() =>
+  import('./features/export/ExportDialog').then((m) => ({ default: m.ExportDialog })),
+);
+const StyleguidePage = lazy(() =>
+  import('./pages/StyleguidePage').then((m) => ({ default: m.StyleguidePage })),
+);
 
 type Route = 'studio' | 'styleguide';
 
@@ -498,12 +506,17 @@ export function App() {
   }, [exportPhotoIds, photos]);
 
   if (route === 'styleguide') {
-    return <StyleguidePage onNavigateStudio={() => navigate('studio')} />;
+    return (
+      <Suspense fallback={null}>
+        <StyleguidePage onNavigateStudio={() => navigate('studio')} />
+      </Suspense>
+    );
   }
 
   return (
     <>
       {activePhoto ? (
+        <Suspense fallback={<div className="h-[100dvh] bg-[#FAFAF8]" />}>
         <EditorView
           photo={activePhoto}
           customLuts={customLuts}
@@ -523,6 +536,7 @@ export function App() {
           onDeletePreset={handleDeletePreset}
           onDeleteCustomLut={handleDeleteCustomLut}
         />
+        </Suspense>
       ) : (
         <LibraryView
           photos={photos}
@@ -541,12 +555,16 @@ export function App() {
         />
       )}
 
-      <ExportDialog
-        open={exportPhotos.length > 0}
-        photos={exportPhotos}
-        customLuts={customLuts}
-        onClose={() => setExportPhotoIds(null)}
-      />
+      {exportPhotos.length > 0 ? (
+        <Suspense fallback={null}>
+          <ExportDialog
+            open
+            photos={exportPhotos}
+            customLuts={customLuts}
+            onClose={() => setExportPhotoIds(null)}
+          />
+        </Suspense>
+      ) : null}
 
       {isPerfDebugEnabled() ? (
         <PerfDebugOverlay

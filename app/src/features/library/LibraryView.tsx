@@ -263,7 +263,7 @@ export function LibraryView({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="min-h-screen flex flex-col bg-[#FAFAF8] text-[#111111]"
+      className="min-h-[100dvh] flex flex-col bg-[#FAFAF8] text-[#111111]"
     >
       <input
         ref={fileInputRef}

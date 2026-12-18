@@ -111,7 +111,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
       if (error instanceof DOMException && error.name === 'AbortError') {
         return;
       }
-      setErrorMessage(error instanceof Error ? error.message : t('export.error'));
+      setErrorMessage(t('export.error'));
     } finally {
       abortRef.current = null;
       setExporting(false);
@@ -129,7 +129,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
   ];
   const resolutionOptions: ReadonlyArray<{ value: ExportResolution; label: string }> = [
     { value: 'original', label: t('export.sizeOriginal') },
-    { value: 'web-2048', label: `${t('export.sizeWeb')} 2048` },
+    { value: 'web-2048', label: t('export.sizeWeb') },
   ];
 
   const primaryLabel = exporting

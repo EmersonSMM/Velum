@@ -18,7 +18,7 @@ export function HeaderBar({
   return (
     <header
       className={[
-        'w-full h-12 px-4 sm:px-5 bg-[#FAFAF8] border-b border-[#E4E4E0]',
+        'w-full h-[calc(3rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] bg-[#FAFAF8] border-b border-[#E4E4E0]',
         'grid grid-cols-[1fr_auto_1fr] items-center gap-2',
         sticky ? 'sticky top-0 z-20' : '',
         className,

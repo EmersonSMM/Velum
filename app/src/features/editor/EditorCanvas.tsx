@@ -241,8 +241,8 @@ export const EditorCanvas = memo(
         }
         setRenderError(null);
       } while (dirtyRef.current);
-    } catch (error) {
-      setRenderError(error instanceof Error ? error.message : 'Render error');
+    } catch {
+      setRenderError('error');
     } finally {
       renderingRef.current = false;
     }
@@ -457,9 +457,9 @@ export const EditorCanvas = memo(
         pendingQualityRef.current = 'full';
         setDecodedReady((n) => n + 1);
       })
-      .catch((error) => {
+      .catch(() => {
         if (!cancelled) {
-          setRenderError(error instanceof Error ? error.message : 'Preview decode error');
+          setRenderError('error');
         }
       });
 
@@ -528,7 +528,7 @@ export const EditorCanvas = memo(
   }, [onShowingOriginalChange]);
 
   return (
-    <div className="relative flex-1 min-h-0 w-full bg-[#FAFAF8] flex items-center justify-center p-3 sm:p-6 lg:p-10 select-none overflow-hidden">
+    <div className="relative flex-1 min-h-0 w-full bg-[#FAFAF8] flex items-center justify-center p-4 sm:p-6 lg:p-10 select-none overflow-hidden">
       <div ref={containerRef} className="relative w-full h-full flex items-center justify-center min-h-0">
         <canvas
           ref={canvasRef}
@@ -538,7 +538,7 @@ export const EditorCanvas = memo(
 
         {renderError ? (
           <div className="absolute top-2 left-2 bg-[#FFFFFF] border border-[#111111] px-2.5 py-1 text-[11px] text-[#111111]">
-            {renderError}
+            {t('editor.photoError')}
           </div>
         ) : null}
 
