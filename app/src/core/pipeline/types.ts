@@ -77,6 +77,16 @@ export interface RenderInput {
   bypassEdits?: boolean;
   /** Progress listener invoked during multi-stage or high-resolution renders. */
   onProgress?: (progress: RenderProgress) => void;
+  /**
+   * Set when `source` is one padded tile of a larger output. Position-dependent effects
+   * (vignette, grain, aberration, effect scale) use full-image coordinates so tiles stitch seamlessly.
+   */
+  tileContext?: {
+    fullWidth: number;
+    fullHeight: number;
+    offsetX: number;
+    offsetY: number;
+  };
 }
 
 /** Result metadata returned after a render completes. */

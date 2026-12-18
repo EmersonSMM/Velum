@@ -350,6 +350,7 @@ async function runMainThreadExport(
       if (shouldUseTiledExport(layout.width, layout.height, renderer.capabilities.maxTextureSize)) {
         output = await executeTiledExport(renderInput, options, {
           isCancelled: () => Boolean(signal?.aborted),
+          gpuRenderer: renderer.backend === 'webgl2' ? renderer : null,
         });
       } else {
         try {
@@ -363,6 +364,8 @@ async function runMainThreadExport(
           ) {
             output = await executeTiledExport(renderInput, options, {
               isCancelled: () => Boolean(signal?.aborted),
+              gpuRenderer:
+                error.code !== 'CONTEXT_LOST' && renderer.backend === 'webgl2' ? renderer : null,
             });
           } else {
             throw error;

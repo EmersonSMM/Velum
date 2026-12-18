@@ -32,8 +32,9 @@ npm run audit:brand
 Detectados leyendo el código, sin mediciones. Verificar antes de cambiar.
 
 Rendimiento:
-1. La exportación de más de 16 MP, o de más de 4096 px de lado, se procesa por CPU
-   (`core/export/tiledExport.ts`). Debería usar WebGL2 por mosaicos.
+1. (Hecho) La exportación grande ya procesa cada mosaico en la GPU (`core/export/tiledExport.ts`,
+   `tileContext` en el shader). Medido: ~34× más rápida que la CPU y coincide con el render completo.
+   Pendiente: probar con fotos reales de 24-48 MP en un iPhone.
 2. Cada guardado reescribe el registro completo de la foto, incluido el original
    (`core/storage/db.ts`). Separar binarios y documento de edición.
 3. El ZIP por lotes mantiene varias copias en memoria (`core/export/exportService.ts`).

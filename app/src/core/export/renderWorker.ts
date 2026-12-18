@@ -139,6 +139,7 @@ async function handleExportPhoto(
     if (shouldUseTiledExport(layout.width, layout.height, activeRenderer.capabilities.maxTextureSize)) {
       result = await executeTiledExport(buildInput(), request.exportOptions, {
         isCancelled: () => cancelledRequestIds.has(id),
+        gpuRenderer: activeRenderer.backend === 'webgl2' ? activeRenderer : null,
       });
     } else {
       try {
@@ -152,6 +153,10 @@ async function handleExportPhoto(
         ) {
           result = await executeTiledExport(buildInput(), request.exportOptions, {
             isCancelled: () => cancelledRequestIds.has(id),
+            gpuRenderer:
+              error.code !== 'CONTEXT_LOST' && activeRenderer.backend === 'webgl2'
+                ? activeRenderer
+                : null,
           });
         } else {
           throw error;

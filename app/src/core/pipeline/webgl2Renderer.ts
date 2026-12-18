@@ -154,8 +154,15 @@ uniform sampler2D uLightLeakTex;
 uniform sampler2D uTextureOverlayTex;
 
 uniform vec2 uResolution;
+uniform vec2 uFullResolution;
+uniform vec2 uTileOffset;
 uniform float uScaleFactor;
 uniform int uBypassEdits;
+
+// Position of a tile-local uv inside the full image (identity when not tiling).
+vec2 toGlobalUv(vec2 uv) {
+  return (uTileOffset + uv * uResolution) / uFullResolution;
+}
 
 // Stage 2: 3D LUT via 2D tile atlas
 uniform int uHasLut;
@@ -290,7 +297,7 @@ vec4 sampleAberrated(vec2 uv) {
     return center;
   }
 
-  vec2 fromCenter = uv - vec2(0.5);
+  vec2 fromCenter = toGlobalUv(uv) - vec2(0.5);
   float dist = length(fromCenter);
   if (dist <= 1e-5) {
     return center;
@@ -415,7 +422,7 @@ void main() {
 
   // Stage 3h: Radial editorial vignette
   if (abs(uVignette) > 0.001) {
-    vec2 d = (vUv - vec2(0.5)) * 2.0;
+    vec2 d = (toGlobalUv(vUv) - vec2(0.5)) * 2.0;
     float r2 = dot(d, d);
     float falloff = smoothstep(0.28, 1.85, r2);
     float vig = uVignette / 100.0;
@@ -429,7 +436,7 @@ void main() {
   // Stage 4: Resolution-invariant film grain via precomputed tileable texture
   if (uGrainAmount > 0.001) {
     float grainPx = max(0.5, uGrainTexelBase * uScaleFactor);
-    vec2 grainCoord = floor((vUv * uResolution) / grainPx);
+    vec2 grainCoord = floor((uTileOffset + vUv * uResolution) / grainPx);
     vec2 grainUv = (grainCoord + vec2(uGrainSeed * 17.31, uGrainSeed * 41.17)) / 256.0;
     vec4 gSample = (texture(uGrainTex, grainUv) - 0.5) * 2.0;
 
@@ -482,6 +489,8 @@ interface UniformLocations {
   uOpticalTex: WebGLUniformLocation | null;
   uHalationTex: WebGLUniformLocation | null;
   uResolution: WebGLUniformLocation | null;
+  uFullResolution: WebGLUniformLocation | null;
+  uTileOffset: WebGLUniformLocation | null;
   uScaleFactor: WebGLUniformLocation | null;
   uBypassEdits: WebGLUniformLocation | null;
   uHasLut: WebGLUniformLocation | null;
@@ -719,6 +728,7 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
   private cachedStage1Width = 0;
   private cachedStage1Height = 0;
   private cachedGeometryKey: string | null = null;
+  private tileSerial = 0;
   private cachedSourceTexKey: string | null = null;
   private cachedBlurKey: string | null = null;
   private cachedHalationKey: string | null = null;
@@ -877,6 +887,8 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
       uOpticalTex: this.gl.getUniformLocation(this.program, 'uOpticalTex'),
       uHalationTex: this.gl.getUniformLocation(this.program, 'uHalationTex'),
       uResolution: this.gl.getUniformLocation(this.program, 'uResolution'),
+      uFullResolution: this.gl.getUniformLocation(this.program, 'uFullResolution'),
+      uTileOffset: this.gl.getUniformLocation(this.program, 'uTileOffset'),
       uScaleFactor: this.gl.getUniformLocation(this.program, 'uScaleFactor'),
       uBypassEdits: this.gl.getUniformLocation(this.program, 'uBypassEdits'),
       uHasLut: this.gl.getUniformLocation(this.program, 'uHasLut'),
@@ -1201,7 +1213,10 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     input.onProgress?.({ stage: 'geometry', progress: 0.1 });
 
     // Stage 1: Geometry (crop, rotate90, straighten, flip, maxDimension) — cached across slider ticks.
-    const geometryKey = buildGeometryCacheKey(input);
+    // Tiles reuse one canvas with changing pixels, so each tile gets a unique key (never a stale cache hit).
+    const geometryKey = input.tileContext
+      ? `tile|${this.tileSerial++}`
+      : buildGeometryCacheKey(input);
     const cacheKeys = buildStageCacheKeys(input, geometryKey);
     const geometryDirty =
       geometryKey !== this.cachedGeometryKey || this.cachedStage1Canvas === null;
@@ -1285,7 +1300,9 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     }
 
     const edit = input.edit;
-    const scaleFactor = Math.max(width, height) / REFERENCE_LONG_EDGE_PX;
+    const fullWidth = input.tileContext?.fullWidth ?? width;
+    const fullHeight = input.tileContext?.fullHeight ?? height;
+    const scaleFactor = Math.max(fullWidth, fullHeight) / REFERENCE_LONG_EDGE_PX;
 
     let blurPasses = 0;
     if (cacheKeys.blurKey !== null) {
@@ -1340,6 +1357,12 @@ export class WebGL2PipelineRenderer implements ImagePipelineRenderer {
     gl.uniform1i(this.uniforms.uOpticalTex, 3);
     gl.uniform1i(this.uniforms.uHalationTex, 4);
     gl.uniform2f(this.uniforms.uResolution, width, height);
+    gl.uniform2f(this.uniforms.uFullResolution, fullWidth, fullHeight);
+    gl.uniform2f(
+      this.uniforms.uTileOffset,
+      input.tileContext?.offsetX ?? 0,
+      input.tileContext?.offsetY ?? 0,
+    );
     gl.uniform1f(this.uniforms.uScaleFactor, scaleFactor);
     gl.uniform1i(this.uniforms.uBypassEdits, 0);
 

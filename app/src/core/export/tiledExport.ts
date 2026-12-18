@@ -1,4 +1,5 @@
 import { processPixels } from '../pipeline/canvas2dRenderer';
+import { DEFAULT_EDIT, type VelumEditDocument as EditDoc } from '../types/edit';
 import {
   computeGeometryLayout,
   createDefaultCanvas,
@@ -12,6 +13,7 @@ import {
 import { applyStage5And6, hasStage5Or6 } from '../pipeline/stageFinish';
 import {
   REFERENCE_LONG_EDGE_PX,
+  type ImagePipelineRenderer,
   type RenderBlobOutput,
   type RenderInput,
 } from '../pipeline/types';
@@ -40,6 +42,28 @@ export interface TiledExportControl {
   isCancelled?: () => boolean;
   createCanvas?: CanvasFactory;
   tileSize?: number;
+  /**
+   * WebGL2 renderer used to process each tile on the GPU. When omitted, or if a GPU tile fails,
+   * tiles are processed on the CPU instead.
+   */
+  gpuRenderer?: ImagePipelineRenderer | null;
+}
+
+/**
+ * Edit applied to each tile on the GPU: geometry is already baked into the tile pixels, and
+ * Stage 5-6 overlays (light leak, texture, frame, date, text) are composed once on the full output.
+ */
+function buildGpuTileEdit(edit: EditDoc): EditDoc {
+  return {
+    ...edit,
+    geometry: DEFAULT_EDIT.geometry,
+    effects: {
+      ...edit.effects,
+      lightLeak: { ...edit.effects.lightLeak, id: null, intensity: 0 },
+      texture: { ...edit.effects.texture, id: null, intensity: 0 },
+    },
+    finish: DEFAULT_EDIT.finish,
+  };
 }
 
 export function shouldUseTiledExport(
@@ -212,6 +236,8 @@ export async function executeTiledExport(
     const padPx = input.bypassEdits ? 0 : computeTilePadding(input.edit, layout.width, layout.height);
     const tiles = buildTileGrid(layout.width, layout.height, tileSize, padPx);
     const outCtx = getContext2D(outputCanvas);
+    let gpu: ImagePipelineRenderer | null = !input.bypassEdits ? (control.gpuRenderer ?? null) : null;
+    const gpuTileEdit = gpu ? buildGpuTileEdit(input.edit) : null;
 
     for (let i = 0; i < tiles.length; i++) {
       checkCancelled();
@@ -228,7 +254,43 @@ export async function executeTiledExport(
         tileCanvas,
       );
 
-      if (!input.bypassEdits) {
+      let processedOnGpu = false;
+      if (!input.bypassEdits && gpu) {
+        try {
+          const rendered = await gpu.render({
+            source: tileCanvas as RenderInput['source'],
+            sourceWidth: tile.paddedWidth,
+            sourceHeight: tile.paddedHeight,
+            edit: gpuTileEdit!,
+            mode: 'export',
+            lut: input.lut,
+            grainSeed: input.grainSeed,
+            tileContext: {
+              fullWidth: layout.width,
+              fullHeight: layout.height,
+              offsetX: tile.paddedX,
+              offsetY: tile.paddedY,
+            },
+          });
+          if (rendered.bitmap) {
+            const tileCtx2 = getContext2D(tileCanvas);
+            tileCtx2.clearRect(0, 0, tile.paddedWidth, tile.paddedHeight);
+            tileCtx2.drawImage(rendered.bitmap, 0, 0);
+            rendered.bitmap.close();
+            processedOnGpu = true;
+          } else {
+            gpu = null;
+          }
+        } catch (error) {
+          if (error instanceof PipelineRenderError && error.code === 'CANCELLED') {
+            throw error;
+          }
+          // GPU unavailable or out of memory: finish the remaining tiles on the CPU.
+          gpu = null;
+        }
+      }
+
+      if (!input.bypassEdits && !processedOnGpu) {
         const tileCtx = getContext2D(tileCanvas, { willReadFrequently: true });
         const imgData = tileCtx.getImageData(0, 0, tile.paddedWidth, tile.paddedHeight);
         const processed = processPixels(
