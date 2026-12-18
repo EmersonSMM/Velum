@@ -42,6 +42,10 @@ Rendimiento:
 4. Menores: JavaScript sin dividir, texturas decodificadas que no se liberan, los 50 LUT se
    generan al abrir Filtros, `sampleLut3D` asigna memoria en cada píxel.
 
+Exportación en móvil: en pantallas táctiles con Web Share (`core/export/shareFiles.ts`) el diálogo ofrece
+"Guardar en Fotos" (hoja de compartir) en vez de descargar; el enlace a la guía de estilos solo sale con `?debug=1`.
+Pendiente: probar en un iPhone y un Android reales.
+
 Privacidad y robustez:
 - `app/index.html` carga fuentes de Google; alojarlas en el proyecto.
 - Falta Content-Security-Policy.

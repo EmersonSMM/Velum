@@ -551,7 +551,7 @@ export function App() {
           onDuplicatePhotos={handleDuplicatePhotos}
           onDeletePhotos={handleDeletePhotos}
           onExportPhotos={(ids) => setExportPhotoIds(ids)}
-          onOpenStyleguide={() => navigate('styleguide')}
+          onOpenStyleguide={isPerfDebugEnabled() ? () => navigate('styleguide') : undefined}
         />
       )}
 

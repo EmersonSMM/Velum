@@ -5,6 +5,13 @@ import {
   exportSinglePhoto,
   triggerBlobDownload,
 } from '../../core/export/exportService';
+import {
+  canShareFiles,
+  isIosDevice,
+  prefersShareSheet,
+  shareFiles,
+  type ExportedFile,
+} from '../../core/export/shareFiles';
 import { resolveFilterLut } from '../../core/filters/catalog';
 import {
   DEFAULT_EXPORT_OPTIONS,
@@ -30,6 +37,8 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  /** Finished images waiting for a tap on "Save to Photos" (phones and tablets only). */
+  const [readyFiles, setReadyFiles] = useState<ExportedFile[] | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -37,6 +46,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
     }
     setErrorMessage(null);
     setProgress(0);
+    setReadyFiles(null);
   }, [open, photos]);
 
   const handleClose = useCallback(() => {
@@ -84,6 +94,10 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
     setErrorMessage(null);
 
     try {
+      // Phones: keep photos separate and offer the system share sheet ("Save Image" -> Photos).
+      const useShareSheet = prefersShareSheet();
+      let files: ExportedFile[];
+      let download: { blob: Blob; filename: string };
       if (photos.length === 1) {
         const photo = photos[0];
         const lut = resolveFilterLut(photo.edit.filter.id, customLuts);
@@ -94,7 +108,8 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
           (event) => setProgress(event.overallProgress),
           controller.signal,
         );
-        triggerBlobDownload(result.blob, result.filename);
+        files = [{ blob: result.blob, filename: result.filename }];
+        download = files[0];
       } else {
         const result = await exportBatchPhotos(
           photos,
@@ -102,10 +117,18 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
           (filterId) => resolveFilterLut(filterId, customLuts),
           (event) => setProgress(event.overallProgress),
           controller.signal,
+          useShareSheet ? 'files' : 'zip',
         );
-        triggerBlobDownload(result.blob, result.filename);
+        files = result.files ?? [{ blob: result.blob, filename: result.filename }];
+        download = { blob: result.blob, filename: result.filename };
       }
       setProgress(1);
+      if (useShareSheet && canShareFiles(files)) {
+        // Sharing needs a fresh tap, so wait here instead of opening the sheet automatically.
+        setReadyFiles(files);
+        return;
+      }
+      triggerBlobDownload(download.blob, download.filename);
       onClose();
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -117,6 +140,34 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
       setExporting(false);
     }
   }, [photos, exporting, customLuts, options, onClose, t]);
+
+  const handleShare = useCallback(async () => {
+    if (!readyFiles) {
+      return;
+    }
+    try {
+      await shareFiles(readyFiles);
+      onClose();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return; // The person closed the sheet; keep the button available.
+      }
+      for (const file of readyFiles) {
+        triggerBlobDownload(file.blob, file.filename);
+      }
+      onClose();
+    }
+  }, [readyFiles, onClose]);
+
+  const handleDownloadReady = useCallback(() => {
+    if (!readyFiles) {
+      return;
+    }
+    for (const file of readyFiles) {
+      triggerBlobDownload(file.blob, file.filename);
+    }
+    onClose();
+  }, [readyFiles, onClose]);
 
   if (!open || photos.length === 0) {
     return null;
@@ -152,7 +203,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
         }
       }}
     >
-      <div className="w-full sm:max-w-sm bg-[#FFFFFF] border border-[#111111] p-5 space-y-5 rounded-none">
+      <div className="w-full sm:max-w-sm bg-[#FFFFFF] border border-[#111111] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 rounded-none">
         <div className="flex items-center justify-between border-b border-[#E4E4E0] pb-3">
           <div className="flex items-baseline gap-2.5">
             <h2 className="text-sm font-medium tracking-[0.02em] text-[#111111]">
@@ -248,6 +299,29 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
           </p>
         ) : null}
 
+        {readyFiles ? (
+          <div className="space-y-2 pt-1">
+            <p className="text-xs text-[#595959]">
+              {isIosDevice() ? t('export.readyHintIos') : t('export.readyHint')}
+            </p>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full uppercase tracking-[0.06em] text-[11px]"
+              onClick={() => void handleShare()}
+            >
+              {isIosDevice() ? t('export.saveToPhotos') : t('export.saveOrShare')}
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              className="w-full uppercase tracking-[0.06em] text-[11px]"
+              onClick={handleDownloadReady}
+            >
+              {t('export.download')}
+            </Button>
+          </div>
+        ) : (
         <div className="flex items-center gap-2 pt-1">
           {exporting ? (
             <Button
@@ -269,6 +343,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
             {primaryLabel}
           </Button>
         </div>
+        )}
       </div>
     </div>
   );

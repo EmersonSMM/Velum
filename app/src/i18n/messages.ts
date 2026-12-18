@@ -177,6 +177,10 @@ export const MESSAGES = {
     'export.done': 'Exportación lista',
     'export.error': 'Error al exportar',
     'export.retry': 'Reintentar',
+    'export.saveToPhotos': 'Guardar en Fotos',
+    'export.saveOrShare': 'Guardar o compartir',
+    'export.readyHintIos': 'Elige «Guardar imagen» para dejarla en Fotos.',
+    'export.readyHint': 'Elige dónde guardarla.',
     'editor.photoError': 'No se pudo mostrar la foto. Vuelve a intentarlo.',
 
     // Styleguide
@@ -366,6 +370,10 @@ export const MESSAGES = {
     'export.done': 'Export ready',
     'export.error': 'Export failed',
     'export.retry': 'Retry',
+    'export.saveToPhotos': 'Save to Photos',
+    'export.saveOrShare': 'Save or share',
+    'export.readyHintIos': 'Choose “Save Image” to keep it in Photos.',
+    'export.readyHint': 'Choose where to save it.',
     'editor.photoError': 'Could not display this photo. Please try again.',
 
     // Styleguide

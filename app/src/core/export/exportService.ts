@@ -16,6 +16,7 @@ import type {
 import { PipelineRenderError } from '../pipeline/webgl2Renderer';
 import type { ExportFormat, ExportOptions, VelumPhotoRecord } from '../types/edit';
 import { executeTiledExport, shouldUseTiledExport } from './tiledExport';
+import type { ExportedFile } from './shareFiles';
 import { StreamingZipBuilder } from './zipBuilder';
 
 export interface ExportProgressEvent {
@@ -44,6 +45,8 @@ export interface BatchExportResult {
   count: number;
   isZip: boolean;
   durationMs: number;
+  /** Individual exported images, in order (always present; the zip is built from the same files). */
+  files?: ExportedFile[];
 }
 
 export type LutResolver = (
@@ -466,6 +469,8 @@ export async function exportBatchPhotos(
   resolveLut: LutResolver,
   onProgress?: (event: ExportProgressEvent) => void,
   signal?: AbortSignal,
+  /** 'files' keeps the images separate (for the phone share sheet); 'zip' packs them in one archive. */
+  packaging: 'zip' | 'files' = 'zip',
 ): Promise<BatchExportResult> {
   if (photos.length === 0) {
     throw new Error('At least one photo is required for export.');
@@ -483,6 +488,7 @@ export async function exportBatchPhotos(
       count: 1,
       isZip: false,
       durationMs: performance.now() - batchStart,
+      files: [{ blob: single.blob, filename: single.filename }],
     };
   }
 
@@ -498,6 +504,7 @@ export async function exportBatchPhotos(
   }
 
   const zipBuilder = new StreamingZipBuilder();
+  const collected: ExportedFile[] = [];
   const usedNames = new Set<string>();
 
   try {
@@ -559,8 +566,12 @@ export async function exportBatchPhotos(
       }
 
       const uniqueName = deduplicateFilename(result.filename, usedNames);
-      // Each photo goes straight into the archive and is released before the next one starts.
-      await zipBuilder.addBlob(uniqueName, result.blob);
+      if (packaging === 'files') {
+        collected.push({ blob: result.blob, filename: uniqueName });
+      } else {
+        // Each photo goes straight into the archive and is released before the next one starts.
+        await zipBuilder.addBlob(uniqueName, result.blob);
+      }
     }
   } catch (error) {
     zipBuilder.discard();
@@ -572,6 +583,17 @@ export async function exportBatchPhotos(
       worker.terminate();
     }
     mainRenderer?.dispose();
+  }
+
+  if (packaging === 'files') {
+    return {
+      blob: collected[0].blob,
+      filename: collected[0].filename,
+      count: photos.length,
+      isZip: false,
+      durationMs: performance.now() - batchStart,
+      files: collected,
+    };
   }
 
   const zipBlob = zipBuilder.finish();
