@@ -23,6 +23,10 @@ import {
 } from '../../core/types/edit';
 import { useI18n } from '../../i18n/I18nContext';
 
+function isDebugMode(): boolean {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug');
+}
+
 export interface ExportDialogProps {
   open: boolean;
   photos: readonly VelumPhotoRecord[];
@@ -36,6 +40,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   /** Finished images waiting for a tap on "Save to Photos" (phones and tablets only). */
   const [readyFiles, setReadyFiles] = useState<ExportedFile[] | null>(null);
@@ -45,6 +50,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
       return;
     }
     setErrorMessage(null);
+    setErrorDetail(null);
     setProgress(0);
     setReadyFiles(null);
   }, [open, photos]);
@@ -134,6 +140,9 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
       if (error instanceof DOMException && error.name === 'AbortError') {
         return;
       }
+      // Keep the real cause for diagnosis (shown only with ?debug=1), never to regular users.
+      console.error('Velum export failed', error);
+      setErrorDetail(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
       setErrorMessage(t('export.error'));
     } finally {
       abortRef.current = null;
@@ -294,9 +303,26 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
         ) : null}
 
         {errorMessage ? (
-          <p className="text-xs text-[#111111] border border-[#111111] bg-[#FAFAF8] px-3 py-2">
-            {t('export.error')}: {errorMessage}
-          </p>
+          <div className="space-y-2">
+            <p className="text-xs text-[#111111] border border-[#111111] bg-[#FAFAF8] px-3 py-2">
+              {errorMessage}
+              {errorDetail && isDebugMode() ? ` — ${errorDetail}` : null}
+            </p>
+            {options.resolution === 'original' ? (
+              <Button
+                variant="secondary"
+                size="md"
+                className="w-full uppercase tracking-[0.06em] text-[11px]"
+                onClick={() => {
+                  setOptions((prev) => ({ ...prev, resolution: 'web-2048' }));
+                  setErrorMessage(null);
+                  setErrorDetail(null);
+                }}
+              >
+                {t('export.tryLight')}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
 
         {readyFiles ? (

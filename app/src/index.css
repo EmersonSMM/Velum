@@ -23,6 +23,19 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    /* The app is laid out for the screen size: no pinch or double-tap zoom of the page. */
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+
+  /* iOS zooms the page when a text field is smaller than 16px; keep fields at 16px on touch screens. */
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+      font-size: 16px;
+    }
   }
 
   /* WCAG AA Keyboard Focus Ring */

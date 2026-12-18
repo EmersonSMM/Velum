@@ -11,6 +11,7 @@ import { Button, HeaderBar, VelumLogo } from '../../components/ui';
 import { ACCEPT_IMAGE_ATTRIBUTE } from '../../core/import/photoImport';
 import type { VelumPhotoRecord } from '../../core/types/edit';
 import { useI18n } from '../../i18n/I18nContext';
+import { InstallAppButton } from '../install/InstallAppButton';
 import { BatchActionBar } from './BatchActionBar';
 import { MasonryGrid } from './MasonryGrid';
 
@@ -361,6 +362,8 @@ export function LibraryView({
               <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#595959]">
                 {t('app.localBadge')}
               </p>
+
+              <InstallAppButton />
             </div>
           </div>
         ) : (
@@ -374,6 +377,11 @@ export function LibraryView({
             onToggleSelect={handleToggleSelect}
           />
         )}
+        {photos.length > 0 && selectedCount === 0 ? (
+          <div className="flex justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+            <InstallAppButton />
+          </div>
+        ) : null}
       </main>
 
       <BatchActionBar

@@ -202,6 +202,25 @@ export async function executeTiledExport(
   options: ExportOptions,
   control: TiledExportControl = {},
 ): Promise<RenderBlobOutput> {
+  if (!control.gpuRenderer) {
+    return runTiledExport(input, options, control);
+  }
+  try {
+    return await runTiledExport(input, options, control);
+  } catch (error) {
+    if (error instanceof PipelineRenderError && error.code === 'CANCELLED') {
+      throw error;
+    }
+    // Anything unexpected on the GPU path: redo the whole export on the CPU, as before.
+    return runTiledExport(input, options, { ...control, gpuRenderer: null });
+  }
+}
+
+async function runTiledExport(
+  input: RenderInput,
+  options: ExportOptions,
+  control: TiledExportControl,
+): Promise<RenderBlobOutput> {
   const start = performance.now();
   const createCanvas = control.createCanvas ?? createDefaultCanvas;
   const tileSize = control.tileSize ?? DEFAULT_EXPORT_TILE_SIZE;

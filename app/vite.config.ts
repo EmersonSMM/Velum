@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icon.svg'],
+      includeAssets: ['favicon.svg', 'icon.svg', 'icon-192.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Velum — Analog Photo Studio',
         short_name: 'Velum',
@@ -19,6 +19,12 @@ export default defineConfig({
         display: 'standalone',
         icons: [
           {
+            src: 'icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
             src: 'icon.svg',
             sizes: 'any',
             type: 'image/svg+xml',
@@ -27,7 +33,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2,webp}'],
+        globPatterns: ['**/*.{js,css,html,svg,woff2,webp,png}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),

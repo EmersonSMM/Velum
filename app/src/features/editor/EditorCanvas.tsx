@@ -6,6 +6,7 @@ import { createPipelineRenderer, renderToCanvas } from '../../core/pipeline/crea
 import type { ImagePipelineRenderer, LutPayload, RenderSource } from '../../core/pipeline/types';
 import type { VelumEditDocument, VelumPhotoRecord } from '../../core/types/edit';
 import { useI18n } from '../../i18n/I18nContext';
+import { CropOverlay, type CropOverlayConfig } from './CropOverlay';
 
 export interface EditorCanvasProps {
   photo: VelumPhotoRecord;
@@ -13,6 +14,8 @@ export interface EditorCanvasProps {
   lut: LutPayload | null;
   showingOriginal: boolean;
   onShowingOriginalChange: (showingOriginal: boolean) => void;
+  /** When set, the full uncropped image is shown with an adjustable crop frame on top. */
+  cropOverlay?: CropOverlayConfig | null;
 }
 
 export interface EditorCanvasHandle {
@@ -147,7 +150,7 @@ async function decodePreviewBlob(blob: Blob): Promise<DecodedPreview> {
 
 export const EditorCanvas = memo(
   forwardRef<EditorCanvasHandle, EditorCanvasProps>(function EditorCanvas(
-    { photo, edit, lut, showingOriginal, onShowingOriginalChange },
+    { photo, edit, lut, showingOriginal, onShowingOriginalChange, cropOverlay },
     ref,
   ) {
   const { t } = useI18n();
@@ -179,6 +182,9 @@ export const EditorCanvas = memo(
     capturedAt: photo.capturedAt,
     photoId: photo.id,
   };
+  const cropEditing = Boolean(cropOverlay);
+  const cropEditingRef = useRef(false);
+  cropEditingRef.current = cropEditing;
   const rafIdRef = useRef<number | null>(null);
   const renderingRef = useRef(false);
   const dirtyRef = useRef(false);
@@ -219,7 +225,10 @@ export const EditorCanvas = memo(
             source: proxy.source,
             sourceWidth: proxy.width,
             sourceHeight: proxy.height,
-            edit: params.edit,
+            // While adjusting the crop, show the whole image so the frame can be moved anywhere.
+            edit: cropEditingRef.current
+              ? { ...params.edit, geometry: { ...params.edit.geometry, crop: { x: 0, y: 0, w: 1, h: 1 } } }
+              : params.edit,
             mode: 'preview',
             quality,
             maxDimension: maxDim,
@@ -477,7 +486,7 @@ export const EditorCanvas = memo(
 
   // Schedule coalesced full-quality RAF render whenever committed edit/LUT/original toggle/decoded preview/textures update.
   useEffect(() => {
-    const nonEditKey = `${photo.id}|${decodedReady}|${texturesReady}|${showingOriginal ? 1 : 0}`;
+    const nonEditKey = `${photo.id}|${decodedReady}|${texturesReady}|${showingOriginal ? 1 : 0}|${cropEditing ? 1 : 0}`;
     const nonEditChanged = prevNonEditKeyRef.current !== nonEditKey;
     prevNonEditKeyRef.current = nonEditKey;
 
@@ -494,7 +503,7 @@ export const EditorCanvas = memo(
     }
     pendingQualityRef.current = 'full';
     scheduleRafRender();
-  }, [photo.id, edit, lut, showingOriginal, decodedReady, texturesReady, scheduleRafRender]);
+  }, [photo.id, edit, lut, showingOriginal, cropEditing, decodedReady, texturesReady, scheduleRafRender]);
 
   // Spacebar hold for Before/After comparison on desktop.
   useEffect(() => {
@@ -535,6 +544,10 @@ export const EditorCanvas = memo(
           aria-label={photo.name}
           className="max-w-full max-h-full object-contain block"
         />
+
+        {cropOverlay ? (
+          <CropOverlay {...cropOverlay} canvasRef={canvasRef} containerRef={containerRef} />
+        ) : null}
 
         {renderError ? (
           <div className="absolute top-2 left-2 bg-[#FFFFFF] border border-[#111111] px-2.5 py-1 text-[11px] text-[#111111]">

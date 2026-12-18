@@ -1,4 +1,4 @@
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
 import {
   Button,
   HairlineSlider,
@@ -21,6 +21,8 @@ export interface AdjustPanelProps {
   modifiedTools: ReadonlySet<ModifiedToolKey>;
   onChange: (nextEdit: VelumEditDocument) => void;
   onCommit: (nextEdit: VelumEditDocument) => void;
+  /** Tells the editor to show the full image with a crop frame while the crop tool is in use. */
+  onCropEditingChange?: (editing: boolean) => void;
 }
 
 type AdjustToolId =
@@ -151,9 +153,17 @@ export const AdjustPanel = memo(function AdjustPanel({
   modifiedTools,
   onChange,
   onCommit,
+  onCropEditingChange,
 }: AdjustPanelProps) {
   const { t } = useI18n();
   const [mobileTool, setMobileTool] = useState<AdjustToolId | null>(null);
+  const [desktopCropEditing, setDesktopCropEditing] = useState(false);
+  const cropEditing = mobileTool === 'crop' || desktopCropEditing;
+
+  useEffect(() => {
+    onCropEditingChange?.(cropEditing);
+  }, [cropEditing, onCropEditingChange]);
+  useEffect(() => () => onCropEditingChange?.(false), [onCropEditingChange]);
   const [mobileSnapshot, setMobileSnapshot] = useState<VelumEditDocument | null>(null);
 
   const tools: ReadonlyArray<{ id: AdjustToolId; label: string; modified: boolean }> = [
@@ -193,6 +203,7 @@ export const AdjustPanel = memo(function AdjustPanel({
 
   const aspectOptions: ReadonlyArray<{ value: AspectRatioPreset; label: string }> = [
     { value: 'original', label: t('crop.original') },
+    { value: 'free', label: t('crop.free') },
     { value: '1:1', label: '1:1' },
     { value: '4:5', label: '4:5' },
     { value: '3:2', label: '3:2' },
@@ -200,7 +211,9 @@ export const AdjustPanel = memo(function AdjustPanel({
   ];
 
   const handleAspectChange = (preset: AspectRatioPreset) => {
-    const nextCrop = computeCenteredAspectCrop(preset, rotatedW, rotatedH);
+    // "Free" keeps the current frame and just unlocks its proportions.
+    const nextCrop =
+      preset === 'free' ? edit.geometry.crop : computeCenteredAspectCrop(preset, rotatedW, rotatedH);
     onCommit({
       ...edit,
       geometry: {
@@ -253,6 +266,16 @@ export const AdjustPanel = memo(function AdjustPanel({
 
   const renderCropControls = (): ReactNode => (
     <div className="space-y-3 pt-1">
+      {mobileTool !== 'crop' ? (
+        <Button
+          variant={desktopCropEditing ? 'primary' : 'secondary'}
+          size="sm"
+          className="w-full uppercase text-[10px] tracking-[0.06em]"
+          onClick={() => setDesktopCropEditing((v) => !v)}
+        >
+          {desktopCropEditing ? t('crop.done') : t('crop.edit')}
+        </Button>
+      ) : null}
       <div className="overflow-x-auto">
         <SegmentedStrip
           ariaLabel={t('adjust.crop')}

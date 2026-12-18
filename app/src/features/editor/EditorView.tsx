@@ -15,6 +15,7 @@ import {
   STRESS_EDIT_DOCUMENT,
 } from '../../core/perf/stressBenchmark';
 import type {
+  CropRect,
   EditorTab,
   VelumCustomLutRecord,
   VelumEditDocument,
@@ -30,6 +31,7 @@ import {
 } from '../../core/utils/editDiff';
 import { useI18n } from '../../i18n/I18nContext';
 import { AdjustPanel } from './AdjustPanel';
+import type { CropOverlayConfig } from './CropOverlay';
 import { EditorCanvas, type EditorCanvasHandle } from './EditorCanvas';
 import { EffectsPanel } from './EffectsPanel';
 import { FiltersPanel } from './FiltersPanel';
@@ -96,6 +98,7 @@ export function EditorView({
   customLutsRef.current = customLuts;
   const idleSyncTimerRef = useRef<number | null>(null);
   const [showingOriginal, setShowingOriginal] = useState(false);
+  const [cropEditing, setCropEditing] = useState(false);
 
   const historyRef = useRef<HistoryStack<VelumEditDocument>>(
     new HistoryStack<VelumEditDocument>(cloneEdit(photo.edit), {
@@ -303,6 +306,43 @@ export function EditorView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleUndo, handleRedo]);
 
+  const cropRatio = useMemo(() => {
+    const aspect = edit.geometry.aspectRatio ?? 'original';
+    const swaps = edit.geometry.rotation90 === 90 || edit.geometry.rotation90 === 270;
+    const w = swaps ? photo.height : photo.width;
+    const h = swaps ? photo.width : photo.height;
+    switch (aspect) {
+      case 'free':
+        return null;
+      case '1:1':
+        return 1;
+      case '4:5':
+        return 4 / 5;
+      case '3:2':
+        return 3 / 2;
+      case '16:9':
+        return 16 / 9;
+      default:
+        return w / Math.max(1, h);
+    }
+  }, [edit.geometry.aspectRatio, edit.geometry.rotation90, photo.width, photo.height]);
+
+  const cropOverlay = useMemo<CropOverlayConfig | null>(() => {
+    if (!cropEditing) {
+      return null;
+    }
+    const withCrop = (crop: CropRect): VelumEditDocument => ({
+      ...editRef.current,
+      geometry: { ...editRef.current.geometry, crop },
+    });
+    return {
+      crop: edit.geometry.crop,
+      ratio: cropRatio,
+      onChange: (crop) => handleChange(withCrop(crop)),
+      onCommit: (crop) => handleCommit(withCrop(crop)),
+    };
+  }, [cropEditing, edit.geometry.crop, cropRatio, handleChange, handleCommit]);
+
   const modified = useMemo(() => getModifiedKeys(deferredEdit), [deferredEdit]);
   const modifiedSet = useMemo<ReadonlySet<ModifiedToolKey>>(
     () => new Set(modified.tools),
@@ -356,6 +396,7 @@ export function EditorView({
             modifiedTools={modifiedSet}
             onChange={handleChange}
             onCommit={handleCommit}
+            onCropEditingChange={setCropEditing}
           />
         );
       case 'effects':
@@ -477,6 +518,7 @@ export function EditorView({
           lut={activeLut}
           showingOriginal={showingOriginal}
           onShowingOriginalChange={setShowingOriginal}
+          cropOverlay={cropOverlay}
         />
 
         {/* Controls Panel (Bottom dock on mobile, fixed 340px right sidebar on desktop) */}
