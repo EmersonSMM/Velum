@@ -137,7 +137,7 @@ function VisualOverlayTile({ label, thumbUrl, active, onSelect }: VisualOverlayT
       </span>
       <span
         className={[
-          'text-[9px] uppercase tracking-[0.04em] truncate text-center',
+          'text-velum-9 uppercase tracking-[0.04em] truncate text-center',
           active ? 'text-[#111111] font-medium' : 'text-[#595959]',
         ].join(' ')}
         style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
@@ -208,7 +208,7 @@ export const EffectsPanel = memo(function EffectsPanel({
           <div key={id} className="space-y-2.5 pb-3 border-b border-[#E4E4E0]">
             <div className="flex items-center justify-between">
               <span
-                className="text-[11px] uppercase tracking-[0.06em] text-[#111111]"
+                className="text-velum-11 uppercase tracking-[0.06em] text-[#111111]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('effect.grain')}
@@ -273,7 +273,7 @@ export const EffectsPanel = memo(function EffectsPanel({
           <div key={id} className="space-y-2 pb-3 border-b border-[#E4E4E0]">
             <div className="flex items-center justify-between">
               <span
-                className="text-[11px] uppercase tracking-[0.06em] text-[#111111]"
+                className="text-velum-11 uppercase tracking-[0.06em] text-[#111111]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('effect.halation')}
@@ -367,7 +367,7 @@ export const EffectsPanel = memo(function EffectsPanel({
           <div key={id} className="space-y-2.5 pb-3 border-b border-[#E4E4E0]">
             <div className="flex items-center justify-between">
               <span
-                className="text-[11px] uppercase tracking-[0.06em] text-[#111111]"
+                className="text-velum-11 uppercase tracking-[0.06em] text-[#111111]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('effect.lightLeak')}
@@ -445,7 +445,7 @@ export const EffectsPanel = memo(function EffectsPanel({
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="uppercase text-[10px] tracking-[0.06em]"
+                  className="uppercase text-velum-10 tracking-[0.06em]"
                   onClick={() =>
                     onCommit({
                       ...edit,
@@ -471,7 +471,7 @@ export const EffectsPanel = memo(function EffectsPanel({
           <div key={id} className="space-y-2.5 pb-3 border-b border-[#E4E4E0]">
             <div className="flex items-center justify-between gap-2">
               <span
-                className="text-[11px] uppercase tracking-[0.06em] text-[#111111]"
+                className="text-velum-11 uppercase tracking-[0.06em] text-[#111111]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('effect.texture')}
@@ -559,7 +559,7 @@ export const EffectsPanel = memo(function EffectsPanel({
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="uppercase text-[10px] tracking-[0.06em]"
+                  className="uppercase text-velum-10 tracking-[0.06em]"
                   onClick={() =>
                     onCommit({
                       ...edit,
@@ -662,7 +662,7 @@ export const EffectsPanel = memo(function EffectsPanel({
               >
                 <EffectIcon id={tool.id} />
                 <span
-                  className="text-[9px] uppercase tracking-[0.06em] text-[#111111]"
+                  className="text-velum-9 uppercase tracking-[0.06em] text-[#111111]"
                   style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
                 >
                   {tool.label}

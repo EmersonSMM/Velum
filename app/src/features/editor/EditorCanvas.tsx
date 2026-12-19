@@ -550,7 +550,7 @@ export const EditorCanvas = memo(
         ) : null}
 
         {renderError ? (
-          <div className="absolute top-2 left-2 bg-[#FFFFFF] border border-[#111111] px-2.5 py-1 text-[11px] text-[#111111]">
+          <div className="absolute top-2 left-2 bg-[#FFFFFF] border border-[#111111] px-2.5 py-1 text-velum-11 text-[#111111]">
             {t('editor.photoError')}
           </div>
         ) : null}

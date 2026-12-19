@@ -91,7 +91,7 @@ function BeforeAfterHoldPill({
       onKeyUp={handleKeyUp}
       className={[
         'inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full',
-        'text-[11px] font-mono tracking-[0.04em] select-none cursor-pointer',
+        'text-velum-11 font-mono tracking-[0.04em] select-none cursor-pointer',
         'transition-colors duration-150',
         'focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2',
         isShowingOriginal
@@ -213,13 +213,13 @@ function BeforeAfterSplitCurtain({
       {/* Overlay dark canvas pills */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#111111]/85 text-[#FAFAF8] font-mono text-[10px] tracking-[0.04em]"
+        className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#111111]/85 text-[#FAFAF8] font-mono text-velum-10 tracking-[0.04em]"
       >
         {beforeLabel}
       </span>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#111111]/85 text-[#FAFAF8] font-mono text-[10px] tracking-[0.04em]"
+        className="pointer-events-none absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#111111]/85 text-[#FAFAF8] font-mono text-velum-10 tracking-[0.04em]"
       >
         {afterLabel}
       </span>

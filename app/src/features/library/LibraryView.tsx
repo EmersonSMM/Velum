@@ -12,6 +12,7 @@ import { ACCEPT_IMAGE_ATTRIBUTE } from '../../core/import/photoImport';
 import type { VelumPhotoRecord } from '../../core/types/edit';
 import { useI18n } from '../../i18n/I18nContext';
 import { InstallAppButton } from '../install/InstallAppButton';
+import { TextSizeToggle } from '../textsize/TextSizeToggle';
 import { BatchActionBar } from './BatchActionBar';
 import { MasonryGrid } from './MasonryGrid';
 
@@ -280,7 +281,21 @@ export function LibraryView({
       <HeaderBar
         sticky
         className="grid-cols-[auto_1fr_auto]!"
-        left={<VelumLogo variant="lockup" size="sm" />}
+        left={
+          // With photos, the "Select" button needs the room: narrow phones show only the mark.
+          photos.length > 0 ? (
+            <>
+              <span className="flex min-[420px]:hidden">
+                <VelumLogo variant="mark" size="sm" />
+              </span>
+              <span className="hidden min-[420px]:flex">
+                <VelumLogo variant="lockup" size="sm" />
+              </span>
+            </>
+          ) : (
+            <VelumLogo variant="lockup" size="sm" />
+          )
+        }
         right={
           <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Minimal ES/EN toggle */}
@@ -288,7 +303,7 @@ export function LibraryView({
               type="button"
               onClick={toggleLocale}
               aria-label={t('lang.label')}
-              className="inline-flex h-8 items-center gap-1 px-1.5 text-[11px] font-mono tracking-[0.06em] select-none cursor-pointer text-[#595959] hover:text-[#111111] transition-colors"
+              className="inline-flex h-8 items-center gap-1 px-1.5 text-velum-11 font-mono tracking-[0.06em] select-none cursor-pointer text-[#595959] hover:text-[#111111] transition-colors"
             >
               <span className={locale === 'es' ? 'text-[#111111] font-medium' : undefined}>
                 {t('lang.es')}
@@ -320,7 +335,7 @@ export function LibraryView({
               <button
                 type="button"
                 onClick={onOpenStyleguide}
-                className="inline-flex h-8 items-center px-1.5 text-[11px] tracking-[0.04em] select-none text-[#595959] hover:text-[#111111] transition-colors cursor-pointer"
+                className="inline-flex h-8 items-center px-1.5 text-velum-11 tracking-[0.04em] select-none text-[#595959] hover:text-[#111111] transition-colors cursor-pointer"
               >
                 {t('nav.styleguide')}
               </button>
@@ -359,11 +374,14 @@ export function LibraryView({
                 {t('library.emptyAction')}
               </Button>
 
-              <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#595959]">
+              <p className="text-velum-11 font-mono uppercase tracking-[0.08em] text-[#595959]">
                 {t('app.localBadge')}
               </p>
 
-              <InstallAppButton />
+              <div className="flex items-center justify-center gap-2">
+                <InstallAppButton />
+                <TextSizeToggle />
+              </div>
             </div>
           </div>
         ) : (
@@ -378,8 +396,9 @@ export function LibraryView({
           />
         )}
         {photos.length > 0 && selectedCount === 0 ? (
-          <div className="flex justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-center gap-2 px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
             <InstallAppButton />
+            <TextSizeToggle />
           </div>
         ) : null}
       </main>

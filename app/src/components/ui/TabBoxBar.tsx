@@ -83,8 +83,8 @@ export function TabBoxBar<T extends string = string>({
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
             className={[
-              'relative h-10 px-2 sm:px-3 inline-flex items-center justify-center gap-1.5',
-              'rounded-none text-xs tracking-[0.02em] transition-colors duration-150 select-none cursor-pointer',
+              'relative h-10 px-0.5 sm:px-3 inline-flex items-center justify-center gap-1.5',
+              'rounded-none text-xs tracking-normal sm:tracking-[0.02em] transition-colors duration-150 select-none cursor-pointer',
               'focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-[-2px] focus-visible:z-10',
               'disabled:opacity-40 disabled:cursor-not-allowed',
               isActive

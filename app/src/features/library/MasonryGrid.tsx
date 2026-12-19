@@ -170,7 +170,7 @@ const MasonryTile = memo(function MasonryTile({
               'pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center justify-center',
               'bg-[#D8FF1F] text-[#111111] border border-[#111111]',
               filterLabel
-                ? 'px-1.5 py-0.5 text-[10px] leading-none font-mono font-medium uppercase tracking-[0.06em] max-w-[116px] truncate'
+                ? 'px-1.5 py-0.5 text-velum-10 leading-none font-mono font-medium uppercase tracking-[0.06em] max-w-[116px] truncate'
                 : 'h-4 w-4',
             ].join(' ')}
             aria-label={filterLabel ?? t('editor.edited')}

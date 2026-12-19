@@ -587,7 +587,7 @@ export function App() {
           <div className="w-full max-w-xs bg-[#FFFFFF] border border-[#111111] p-5 space-y-4">
             <div className="space-y-1">
               <p
-                className="text-[10px] uppercase tracking-[0.06em] text-[#595959]"
+                className="text-velum-10 uppercase tracking-[0.06em] text-[#595959]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('filter.sharedTitle')}

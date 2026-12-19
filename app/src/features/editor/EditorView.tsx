@@ -429,7 +429,7 @@ export function EditorView({
           <button
             type="button"
             onClick={handleClose}
-            className="text-[11px] uppercase tracking-[0.06em] underline underline-offset-4 text-[#111111] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2"
+            className="text-velum-11 uppercase tracking-[0.06em] underline underline-offset-4 text-[#111111] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2"
             style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
           >
             {t('editor.close')}
@@ -440,7 +440,7 @@ export function EditorView({
           <button
             type="button"
             onClick={handleExportCurrent}
-            className="text-[11px] uppercase tracking-[0.06em] underline underline-offset-4 text-[#111111] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2"
+            className="text-velum-11 uppercase tracking-[0.06em] underline underline-offset-4 text-[#111111] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2"
             style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
           >
             {t('editor.export')}
@@ -492,7 +492,7 @@ export function EditorView({
               type="button"
               onClick={toggleLocale}
               aria-label={t('lang.label')}
-              className="h-8 px-2 text-[11px] uppercase tracking-[0.06em] border border-transparent hover:border-[#111111] text-[#111111] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2"
+              className="h-8 px-2 text-velum-11 uppercase tracking-[0.06em] border border-transparent hover:border-[#111111] text-[#111111] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2"
               style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
             >
               {locale === 'es' ? 'ES' : 'EN'}
@@ -500,7 +500,7 @@ export function EditorView({
             <Button
               variant="primary"
               size="sm"
-              className="uppercase tracking-[0.06em] text-[10px]"
+              className="uppercase tracking-[0.06em] text-velum-10"
               onClick={handleExportCurrent}
             >
               {t('editor.export')}

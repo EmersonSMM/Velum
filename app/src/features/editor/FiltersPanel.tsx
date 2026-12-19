@@ -515,7 +515,7 @@ export const FiltersPanel = memo(function FiltersPanel({
               type="button"
               onClick={() => setCategory(cat.id)}
               className={[
-                'h-7 px-2.5 shrink-0 border border-[#111111] text-[10px] uppercase tracking-[0.06em] transition-colors cursor-pointer rounded-none select-none',
+                'h-7 px-2.5 shrink-0 border border-[#111111] text-velum-10 uppercase tracking-[0.06em] transition-colors cursor-pointer rounded-none select-none',
                 'focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2',
                 isActive
                   ? 'bg-[#D8FF1F] text-[#111111] font-medium'
@@ -619,7 +619,7 @@ export const FiltersPanel = memo(function FiltersPanel({
           {customLuts.length > 0 ? (
             <div className="space-y-1.5">
               <p
-                className="text-[10px] uppercase tracking-[0.06em] text-[#595959]"
+                className="text-velum-10 uppercase tracking-[0.06em] text-[#595959]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('filter.customLuts')}
@@ -637,7 +637,7 @@ export const FiltersPanel = memo(function FiltersPanel({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 px-2 text-[10px] uppercase"
+                      className="h-7 px-2 text-velum-10 uppercase"
                       onClick={() => void onDeleteCustomLut(lut.id)}
                     >
                       {t('filter.delete')}
@@ -650,7 +650,7 @@ export const FiltersPanel = memo(function FiltersPanel({
 
           <div className="space-y-1.5">
             <p
-              className="text-[10px] uppercase tracking-[0.06em] text-[#595959]"
+              className="text-velum-10 uppercase tracking-[0.06em] text-[#595959]"
               style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
             >
               {t('filter.presets')}
@@ -677,7 +677,7 @@ export const FiltersPanel = memo(function FiltersPanel({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="h-6 px-2 text-[10px] uppercase"
+                        className="h-6 px-2 text-velum-10 uppercase"
                         onClick={() => void handleCopyShareLink(preset)}
                       >
                         {copiedPresetId === preset.id ? t('filter.linkCopied') : t('filter.copyLink')}
@@ -685,7 +685,7 @@ export const FiltersPanel = memo(function FiltersPanel({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="h-6 px-2 text-[10px] uppercase"
+                        className="h-6 px-2 text-velum-10 uppercase"
                         onClick={() => void onDuplicatePreset(preset)}
                       >
                         {t('filter.duplicate')}
@@ -693,7 +693,7 @@ export const FiltersPanel = memo(function FiltersPanel({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="h-6 px-2 text-[10px] uppercase"
+                        className="h-6 px-2 text-velum-10 uppercase"
                         onClick={() => {
                           const json = serializeVelumRecipe(preset.edit, {
                             name: preset.name,
@@ -715,7 +715,7 @@ export const FiltersPanel = memo(function FiltersPanel({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-6 px-2 text-[10px] uppercase"
+                        className="h-6 px-2 text-velum-10 uppercase"
                         onClick={() => void onDeletePreset(preset.id)}
                       >
                         {t('filter.delete')}
@@ -774,7 +774,7 @@ export const FiltersPanel = memo(function FiltersPanel({
             <Button
               variant="secondary"
               size="sm"
-              className="uppercase text-[10px] tracking-[0.06em]"
+              className="uppercase text-velum-10 tracking-[0.06em]"
               onClick={() => setShowSaveInput(true)}
             >
               {savedNotice ? t('filter.saved') : t('filter.savePreset')}
@@ -782,7 +782,7 @@ export const FiltersPanel = memo(function FiltersPanel({
             <Button
               variant="secondary"
               size="sm"
-              className="uppercase text-[10px] tracking-[0.06em]"
+              className="uppercase text-velum-10 tracking-[0.06em]"
               onClick={() => fileInputRef.current?.click()}
             >
               {t('filter.importFile')}
@@ -791,7 +791,7 @@ export const FiltersPanel = memo(function FiltersPanel({
         )}
 
         {importError ? (
-          <p className="text-[11px] text-[#111111] border border-[#111111] bg-[#FAFAF8] px-2.5 py-1.5">
+          <p className="text-velum-11 text-[#111111] border border-[#111111] bg-[#FAFAF8] px-2.5 py-1.5">
             {importError}
           </p>
         ) : null}
@@ -853,7 +853,7 @@ const FilterTile = memo(function FilterTile({
 
         {tag ? (
           <span
-            className="pointer-events-none absolute bottom-1 left-1 px-1 py-0.5 text-[8px] uppercase tracking-[0.05em] bg-[#FFFFFF]/90 text-[#111111] border border-[#111111]"
+            className="pointer-events-none absolute bottom-1 left-1 px-1 py-0.5 text-velum-8 uppercase tracking-[0.05em] bg-[#FFFFFF]/90 text-[#111111] border border-[#111111]"
             style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
           >
             {tag}
@@ -890,7 +890,7 @@ const FilterTile = memo(function FilterTile({
 
       <span
         className={[
-          'text-[10px] uppercase tracking-[0.04em] truncate text-center',
+          'text-velum-10 uppercase tracking-[0.04em] truncate text-center',
           active ? 'text-[#111111] font-medium' : 'text-[#595959]',
         ].join(' ')}
         style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}

@@ -233,7 +233,7 @@ export const FinishPanel = memo(function FinishPanel({
           <div key={id} className="space-y-3 pb-3 border-b border-[#E4E4E0]">
             <div className="flex items-center justify-between">
               <span
-                className="text-[11px] uppercase tracking-[0.06em] text-[#111111]"
+                className="text-velum-11 uppercase tracking-[0.06em] text-[#111111]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('finish.frame')}
@@ -267,7 +267,7 @@ export const FinishPanel = memo(function FinishPanel({
                   <FramePreviewGlyph id="none" />
                 </span>
                 <span
-                  className="text-[9px] uppercase tracking-[0.04em] text-[#595959] truncate text-center"
+                  className="text-velum-9 uppercase tracking-[0.04em] text-[#595959] truncate text-center"
                   style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
                 >
                   {t('finish.none')}
@@ -310,7 +310,7 @@ export const FinishPanel = memo(function FinishPanel({
                     </span>
                     <span
                       className={[
-                        'text-[9px] uppercase tracking-[0.04em] truncate text-center',
+                        'text-velum-9 uppercase tracking-[0.04em] truncate text-center',
                         isActive ? 'text-[#111111] font-medium' : 'text-[#595959]',
                       ].join(' ')}
                       style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
@@ -347,7 +347,7 @@ export const FinishPanel = memo(function FinishPanel({
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="uppercase text-[10px] tracking-[0.06em]"
+                  className="uppercase text-velum-10 tracking-[0.06em]"
                   onClick={() =>
                     onCommit({
                       ...edit,
@@ -373,7 +373,7 @@ export const FinishPanel = memo(function FinishPanel({
           <div key={id} className="space-y-3 pb-3 border-b border-[#E4E4E0]">
             <div className="flex items-center justify-between">
               <span
-                className="text-[11px] uppercase tracking-[0.06em] text-[#111111]"
+                className="text-velum-11 uppercase tracking-[0.06em] text-[#111111]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('finish.date')}
@@ -403,7 +403,7 @@ export const FinishPanel = memo(function FinishPanel({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="text-[10px] uppercase tracking-[0.06em] text-[#595959]"
+                    className="text-velum-10 uppercase tracking-[0.06em] text-[#595959]"
                     style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
                   >
                     {t('finish.source')}
@@ -447,7 +447,7 @@ export const FinishPanel = memo(function FinishPanel({
                   variant="secondary"
                   size="sm"
                   active={edit.finish.dateStamp.glow}
-                  className="uppercase text-[10px] tracking-[0.06em]"
+                  className="uppercase text-velum-10 tracking-[0.06em]"
                   onClick={() =>
                     onCommit({
                       ...edit,
@@ -474,7 +474,7 @@ export const FinishPanel = memo(function FinishPanel({
           <div key={id} className="space-y-3">
             <div className="flex items-center justify-between">
               <span
-                className="text-[11px] uppercase tracking-[0.06em] text-[#111111]"
+                className="text-velum-11 uppercase tracking-[0.06em] text-[#111111]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('finish.text')}
@@ -613,7 +613,7 @@ export const FinishPanel = memo(function FinishPanel({
               >
                 <FinishIcon id={tool.id} />
                 <span
-                  className="text-[9px] uppercase tracking-[0.06em] text-[#111111]"
+                  className="text-velum-9 uppercase tracking-[0.06em] text-[#111111]"
                   style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
                 >
                   {tool.label}

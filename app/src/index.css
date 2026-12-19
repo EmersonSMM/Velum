@@ -14,6 +14,51 @@
   --color-velum-lime: #d8ff1f;
 }
 
+/*
+ * Text sizes follow the screen and the reader's choice. Only text grows: spacing and the photo
+ * stay put, so the layout does not shift the way page zoom would.
+ */
+@theme inline {
+  --text-velum-8: calc(8px * var(--velum-text-scale));
+  --text-velum-9: calc(9px * var(--velum-text-scale));
+  --text-velum-10: calc(10px * var(--velum-text-scale));
+  --text-velum-11: calc(11px * var(--velum-text-scale));
+  --text-xs: calc(0.75rem * var(--velum-text-scale));
+  --text-sm: calc(0.875rem * var(--velum-text-scale));
+  --text-base: calc(1rem * var(--velum-text-scale));
+}
+
+:root {
+  --velum-screen-scale: 1;
+  --velum-user-scale: 1;
+  --velum-text-scale: calc(var(--velum-screen-scale) * var(--velum-user-scale));
+}
+
+/* Phones: held closer but read in worse conditions, and the smallest labels were 9px. */
+@media (pointer: coarse) {
+  :root {
+    --velum-screen-scale: 1.15;
+  }
+}
+
+/* Very narrow phones have less room for long labels. */
+@media (pointer: coarse) and (max-width: 360px) {
+  :root {
+    --velum-screen-scale: 1.08;
+  }
+}
+
+/* Large monitors are read from further away. */
+@media (pointer: fine) and (min-width: 1600px) {
+  :root {
+    --velum-screen-scale: 1.12;
+  }
+}
+
+:root[data-text-size='large'] {
+  --velum-user-scale: 1.15;
+}
+
 @layer base {
   html,
   body {

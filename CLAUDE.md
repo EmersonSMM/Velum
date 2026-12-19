@@ -51,6 +51,9 @@ marco que se arrastra, y los ratios 1:1, 4:5, 3:2, 16:9 o Libre). El zoom de la 
 (`index.html`, `index.css`, `main.tsx`). Botón "Instalar app" en `features/install/` (PWA: Chrome usa el diálogo
 nativo; iPhone muestra instrucciones). Si la exportación falla, abrir la web con `?debug=1` muestra la causa real.
 
+Tamaño de letra: usar `text-velum-8/9/10/11`, `text-xs`, `text-sm` (escalan según pantalla y el botón "Aa",
+definido en `index.css`); no escribir `text-[11px]` fijo.
+
 Privacidad y robustez:
 - `app/index.html` carga fuentes de Google; alojarlas en el proyecto.
 - Falta Content-Security-Policy.

@@ -44,7 +44,7 @@ export const BatchActionBar = memo(function BatchActionBar({
           aria-live="polite"
           className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2"
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D8FF1F] text-[#111111] border border-[#111111] px-3 py-1 text-[11px] font-medium uppercase tracking-[0.06em]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D8FF1F] text-[#111111] border border-[#111111] px-3 py-1 text-velum-11 font-medium uppercase tracking-[0.06em]">
             <svg
               width="10"
               height="10"

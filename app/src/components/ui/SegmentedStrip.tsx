@@ -17,7 +17,7 @@ export interface SegmentedStripProps<T extends string = string> {
 }
 
 const SIZE_CLASSES: Record<NonNullable<SegmentedStripProps['size']>, string> = {
-  sm: 'h-7 px-2.5 text-[11px]',
+  sm: 'h-7 px-2.5 text-velum-11',
   md: 'h-9 px-3 text-xs',
 };
 

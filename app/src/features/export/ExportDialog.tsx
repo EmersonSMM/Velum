@@ -220,7 +220,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
             </h2>
             {isBatch ? (
               <span
-                className="text-[10px] uppercase tracking-[0.06em] text-[#595959] velum-tabular"
+                className="text-velum-10 uppercase tracking-[0.06em] text-[#595959] velum-tabular"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('export.count', { count: photos.length })}
@@ -242,7 +242,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <span
-              className="text-[11px] uppercase tracking-[0.06em] text-[#595959]"
+              className="text-velum-11 uppercase tracking-[0.06em] text-[#595959]"
               style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
             >
               {t('export.format')}
@@ -272,7 +272,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
 
           <div className="flex items-center justify-between gap-3">
             <span
-              className="text-[11px] uppercase tracking-[0.06em] text-[#595959]"
+              className="text-velum-11 uppercase tracking-[0.06em] text-[#595959]"
               style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
             >
               {t('export.size')}
@@ -312,7 +312,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
               <Button
                 variant="secondary"
                 size="md"
-                className="w-full uppercase tracking-[0.06em] text-[11px]"
+                className="w-full uppercase tracking-[0.06em] text-velum-11"
                 onClick={() => {
                   setOptions((prev) => ({ ...prev, resolution: 'web-2048' }));
                   setErrorMessage(null);
@@ -333,7 +333,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
             <Button
               variant="primary"
               size="lg"
-              className="w-full uppercase tracking-[0.06em] text-[11px]"
+              className="w-full uppercase tracking-[0.06em] text-velum-11"
               onClick={() => void handleShare()}
             >
               {isIosDevice() ? t('export.saveToPhotos') : t('export.saveOrShare')}
@@ -341,7 +341,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
             <Button
               variant="secondary"
               size="lg"
-              className="w-full uppercase tracking-[0.06em] text-[11px]"
+              className="w-full uppercase tracking-[0.06em] text-velum-11"
               onClick={handleDownloadReady}
             >
               {t('export.download')}
@@ -353,7 +353,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
             <Button
               variant="secondary"
               size="lg"
-              className="uppercase tracking-[0.06em] text-[11px]"
+              className="uppercase tracking-[0.06em] text-velum-11"
               onClick={handleCancelExport}
             >
               {t('editor.cancel')}
@@ -362,7 +362,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
           <Button
             variant="primary"
             size="lg"
-            className="w-full uppercase tracking-[0.06em] text-[11px]"
+            className="w-full uppercase tracking-[0.06em] text-velum-11"
             onClick={() => void handleExport()}
             disabled={exporting}
           >

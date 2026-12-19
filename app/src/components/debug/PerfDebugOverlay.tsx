@@ -68,7 +68,7 @@ export function PerfDebugOverlay({
 
   return (
     <div
-      className="fixed bottom-2 left-2 z-50 max-w-[calc(100vw-16px)] sm:max-w-xs bg-[#FFFFFF]/95 border border-[#111111] text-[#111111] text-[10px] leading-tight"
+      className="fixed bottom-2 left-2 z-50 max-w-[calc(100vw-16px)] sm:max-w-xs bg-[#FFFFFF]/95 border border-[#111111] text-[#111111] text-velum-10 leading-tight"
       style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
       data-testid="perf-debug-overlay"
     >
@@ -104,7 +104,7 @@ export function PerfDebugOverlay({
         </div>
       ) : (
         <div className="p-2 space-y-2 max-h-[65dvh] overflow-y-auto">
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-velum-10">
             <span>Frame (last/avg/p95):</span>
             <span className="text-right font-medium">
               {snap.lastFrameMs} / {snap.avgFrameMs} / {snap.p95FrameMs} ms
@@ -253,7 +253,7 @@ export function PerfDebugOverlay({
           {busyLabel ? <div className="text-[#595959]">Ejecutando: {busyLabel}...</div> : null}
 
           {benchOutput ? (
-            <pre className="p-1.5 bg-[#FAFAF8] border border-[#E4E4E0] text-[9px] overflow-x-auto max-h-36 whitespace-pre-wrap">
+            <pre className="p-1.5 bg-[#FAFAF8] border border-[#E4E4E0] text-velum-9 overflow-x-auto max-h-36 whitespace-pre-wrap">
               {benchOutput}
             </pre>
           ) : null}

@@ -270,7 +270,7 @@ export const AdjustPanel = memo(function AdjustPanel({
         <Button
           variant={desktopCropEditing ? 'primary' : 'secondary'}
           size="sm"
-          className="w-full uppercase text-[10px] tracking-[0.06em]"
+          className="w-full uppercase text-velum-10 tracking-[0.06em]"
           onClick={() => setDesktopCropEditing((v) => !v)}
         >
           {desktopCropEditing ? t('crop.done') : t('crop.edit')}
@@ -306,7 +306,7 @@ export const AdjustPanel = memo(function AdjustPanel({
         <Button
           variant="secondary"
           size="sm"
-          className="uppercase text-[10px] tracking-[0.06em]"
+          className="uppercase text-velum-10 tracking-[0.06em]"
           onClick={handleRotate90}
         >
           {t('crop.rotate')} 90°
@@ -315,7 +315,7 @@ export const AdjustPanel = memo(function AdjustPanel({
           variant="secondary"
           size="sm"
           active={edit.geometry.flipH}
-          className="uppercase text-[10px] tracking-[0.06em]"
+          className="uppercase text-velum-10 tracking-[0.06em]"
           onClick={handleFlipH}
         >
           {t('crop.flip')}
@@ -324,7 +324,7 @@ export const AdjustPanel = memo(function AdjustPanel({
           <Button
             variant="ghost"
             size="sm"
-            className="uppercase text-[10px] tracking-[0.06em]"
+            className="uppercase text-velum-10 tracking-[0.06em]"
             onClick={handleResetGeometry}
           >
             {t('crop.reset')}
@@ -477,7 +477,7 @@ export const AdjustPanel = memo(function AdjustPanel({
           <div key={id} className="space-y-2 pt-2 border-t border-[#E4E4E0]">
             <div className="flex items-center justify-between">
               <span
-                className="text-[11px] uppercase tracking-[0.06em] text-[#111111]"
+                className="text-velum-11 uppercase tracking-[0.06em] text-[#111111]"
                 style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
               >
                 {t('adjust.crop')}
@@ -536,7 +536,7 @@ export const AdjustPanel = memo(function AdjustPanel({
               >
                 <ToolIcon id={tool.id} />
                 <span
-                  className="text-[9px] uppercase tracking-[0.06em] text-[#111111]"
+                  className="text-velum-9 uppercase tracking-[0.06em] text-[#111111]"
                   style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
                 >
                   {tool.label}

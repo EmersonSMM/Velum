@@ -109,7 +109,7 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
               ← {t('styleguide.openStudio')}
             </Button>
           ) : (
-            <span className="font-mono text-[11px] text-[#595959]">01</span>
+            <span className="font-mono text-velum-11 text-[#595959]">01</span>
           )
         }
         center={<VelumLogo variant="wordmark" size="md" />}
@@ -176,7 +176,7 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
                   ].join(' ')}
                   style={{ backgroundColor: swatch.hex }}
                 />
-                <div className="velum-tabular text-[11px] text-[#111111]">{swatch.hex}</div>
+                <div className="velum-tabular text-velum-11 text-[#111111]">{swatch.hex}</div>
               </div>
             ))}
           </div>
@@ -197,15 +197,15 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
               >
                 Velum — Instrument Serif
               </span>
-              <span className="velum-tabular text-[11px] text-[#595959]">Display</span>
+              <span className="velum-tabular text-velum-11 text-[#595959]">Display</span>
             </div>
             <div className="p-5 flex items-baseline justify-between gap-4">
               <span className="text-sm text-[#111111]">Inter — {t('app.tagline')}</span>
-              <span className="velum-tabular text-[11px] text-[#595959]">UI Sans</span>
+              <span className="velum-tabular text-velum-11 text-[#595959]">UI Sans</span>
             </div>
             <div className="p-5 flex items-baseline justify-between gap-4">
               <span className="velum-tabular text-sm text-[#111111]">+18 · 400 · 35mm · 00:12</span>
-              <span className="velum-tabular text-[11px] text-[#595959]">DM Mono</span>
+              <span className="velum-tabular text-velum-11 text-[#595959]">DM Mono</span>
             </div>
           </div>
         </section>
@@ -218,7 +218,7 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
 
           {/* TabBoxBar */}
           <div className="p-5 bg-[#FFFFFF] border border-[#E4E4E0] space-y-3">
-            <div className="velum-tabular text-[11px] text-[#595959]">TabBoxBar</div>
+            <div className="velum-tabular text-velum-11 text-[#595959]">TabBoxBar</div>
             <TabBoxBar
               ariaLabel={t('nav.editor')}
               tabs={tabs}
@@ -230,8 +230,8 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
           {/* HairlineSlider */}
           <div className="p-5 bg-[#FFFFFF] border border-[#E4E4E0] space-y-4">
             <div className="flex items-center justify-between">
-              <span className="velum-tabular text-[11px] text-[#595959]">HairlineSlider</span>
-              <span className="text-[11px] text-[#595959]">{t('styleguide.resetHint')}</span>
+              <span className="velum-tabular text-velum-11 text-[#595959]">HairlineSlider</span>
+              <span className="text-velum-11 text-[#595959]">{t('styleguide.resetHint')}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
               <HairlineSlider
@@ -264,7 +264,7 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
           {/* Buttons & SegmentedStrip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-5 bg-[#FFFFFF] border border-[#E4E4E0] space-y-4">
-              <div className="velum-tabular text-[11px] text-[#595959]">Button</div>
+              <div className="velum-tabular text-velum-11 text-[#595959]">Button</div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="primary">{t('editor.export')}</Button>
                 <Button variant="accent">{t('editor.apply')}</Button>
@@ -276,7 +276,7 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
             </div>
 
             <div className="p-5 bg-[#FFFFFF] border border-[#E4E4E0] space-y-4">
-              <div className="velum-tabular text-[11px] text-[#595959]">SegmentedStrip</div>
+              <div className="velum-tabular text-velum-11 text-[#595959]">SegmentedStrip</div>
               <div className="flex flex-wrap items-center gap-3">
                 <SegmentedStrip
                   ariaLabel={t('export.format')}
@@ -300,8 +300,8 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
           {/* BeforeAfterControl Split */}
           <div className="p-5 bg-[#FFFFFF] border border-[#E4E4E0] space-y-4">
             <div className="flex items-center justify-between">
-              <span className="velum-tabular text-[11px] text-[#595959]">BeforeAfterControl</span>
-              <span className="velum-tabular text-[11px] text-[#595959]">
+              <span className="velum-tabular text-velum-11 text-[#595959]">BeforeAfterControl</span>
+              <span className="velum-tabular text-velum-11 text-[#595959]">
                 {showingOriginal ? t('editor.original') : t('editor.edited')}
               </span>
             </div>
@@ -319,9 +319,9 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
           {/* SheetConfirmBar */}
           <div className="bg-[#FFFFFF] border border-[#E4E4E0]">
             <div className="px-5 py-3 flex items-center justify-between">
-              <span className="velum-tabular text-[11px] text-[#595959]">SheetConfirmBar</span>
+              <span className="velum-tabular text-velum-11 text-[#595959]">SheetConfirmBar</span>
               {confirmMessage ? (
-                <span className="velum-tabular text-[11px] text-[#111111]">{confirmMessage}</span>
+                <span className="velum-tabular text-velum-11 text-[#111111]">{confirmMessage}</span>
               ) : null}
             </div>
             <SheetConfirmBar
