@@ -2,17 +2,17 @@
 
 :root {
   /* Palette */
-  --velum-bg-canvas: #fafaf8;
+  --velum-bg-canvas: #F7F7F8;
   --velum-bg-surface: #ffffff;
   --velum-ink-primary: #111111;
   --velum-ink-secondary: #595959;
   --velum-border-strong: #111111;
   --velum-border-subtle: #e4e4e0;
-  --velum-accent-lime: #d8ff1f;
+  --velum-accent: #C3AEFF;
 
   /* Dark canvas overlay pill (ONLY approved dark surface overlay) */
   --velum-overlay-bg: rgba(17, 17, 17, 0.86);
-  --velum-overlay-ink: #fafaf8;
+  --velum-overlay-ink: #F7F7F8;
 
   /* Typography */
   --velum-font-display: 'Instrument Serif', Georgia, serif;

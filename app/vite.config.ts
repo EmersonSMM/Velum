@@ -14,8 +14,8 @@ export default defineConfig({
         name: 'Velum — Analog Photo Studio',
         short_name: 'Velum',
         description: 'Editorial analog photo editor. 100% local in your browser.',
-        theme_color: '#FAFAF8',
-        background_color: '#FAFAF8',
+        theme_color: '#F7F7F8',
+        background_color: '#F7F7F8',
         display: 'standalone',
         icons: [
           {

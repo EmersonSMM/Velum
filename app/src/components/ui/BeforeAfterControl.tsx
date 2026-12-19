@@ -95,8 +95,8 @@ function BeforeAfterHoldPill({
         'transition-colors duration-150',
         'focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2',
         isShowingOriginal
-          ? 'bg-[#D8FF1F] text-[#111111] border border-[#111111]'
-          : 'bg-[#111111]/85 text-[#FAFAF8] border border-[#111111]',
+          ? 'bg-[#C3AEFF] text-[#111111] border border-[#111111]'
+          : 'bg-[#111111]/85 text-[#F7F7F8] border border-[#111111]',
         className,
       ].join(' ')}
     >
@@ -104,7 +104,7 @@ function BeforeAfterHoldPill({
         aria-hidden="true"
         className={[
           'inline-block h-1.5 w-1.5 rounded-full',
-          isShowingOriginal ? 'bg-[#111111]' : 'bg-[#FAFAF8]',
+          isShowingOriginal ? 'bg-[#111111]' : 'bg-[#F7F7F8]',
         ].join(' ')}
       />
       <span>{isShowingOriginal ? (activeLabel ?? label) : label}</span>
@@ -213,13 +213,13 @@ function BeforeAfterSplitCurtain({
       {/* Overlay dark canvas pills */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#111111]/85 text-[#FAFAF8] font-mono text-velum-10 tracking-[0.04em]"
+        className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#111111]/85 text-[#F7F7F8] font-mono text-velum-10 tracking-[0.04em]"
       >
         {beforeLabel}
       </span>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#111111]/85 text-[#FAFAF8] font-mono text-velum-10 tracking-[0.04em]"
+        className="pointer-events-none absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#111111]/85 text-[#F7F7F8] font-mono text-velum-10 tracking-[0.04em]"
       >
         {afterLabel}
       </span>
@@ -237,11 +237,11 @@ function BeforeAfterSplitCurtain({
         className="absolute top-0 bottom-0 -translate-x-1/2 flex items-center justify-center focus-visible:outline-none group"
         style={{ left: `${currentPosition}%` }}
       >
-        <div className="w-px h-full bg-[#FAFAF8] shadow-[0_0_0_1px_rgba(17,17,17,0.65)]" />
+        <div className="w-px h-full bg-[#F7F7F8] shadow-[0_0_0_1px_rgba(17,17,17,0.65)]" />
         <div
           className={[
             'absolute top-1/2 -translate-y-1/2 h-7 w-7 rounded-full',
-            'bg-[#111111]/85 text-[#FAFAF8] border border-[#FAFAF8]',
+            'bg-[#111111]/85 text-[#F7F7F8] border border-[#F7F7F8]',
             'inline-flex items-center justify-center',
             'group-focus-visible:outline-2 group-focus-visible:outline-[#111111] group-focus-visible:outline-offset-2',
           ].join(' ')}

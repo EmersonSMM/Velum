@@ -19,7 +19,7 @@ export function TextSizeToggle() {
       }}
       className={[
         'h-8 min-w-10 shrink-0 inline-flex items-center justify-center border text-sm cursor-pointer select-none transition-colors',
-        large ? 'border-[#111111] bg-[#D8FF1F]' : 'border-[#111111] bg-[#FFFFFF]',
+        large ? 'border-[#111111] bg-[#C3AEFF]' : 'border-[#111111] bg-[#FFFFFF]',
       ].join(' ')}
     >
       Aa

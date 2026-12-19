@@ -337,7 +337,7 @@ export const AdjustPanel = memo(function AdjustPanel({
   const renderToolControl = (id: AdjustToolId, showModifiedDot: boolean): ReactNode => {
     const dot = showModifiedDot ? (
       <span
-        className="inline-block w-1.5 h-1.5 rounded-full bg-[#D8FF1F] border border-[#111111] shrink-0"
+        className="inline-block w-1.5 h-1.5 rounded-full bg-[#C3AEFF] border border-[#111111] shrink-0"
         aria-hidden="true"
       />
     ) : null;
@@ -545,7 +545,7 @@ export const AdjustPanel = memo(function AdjustPanel({
                   className={[
                     'w-1.5 h-1.5 rounded-full',
                     tool.modified
-                      ? 'bg-[#D8FF1F] border border-[#111111]'
+                      ? 'bg-[#C3AEFF] border border-[#111111]'
                       : 'bg-transparent border border-transparent',
                   ].join(' ')}
                   aria-hidden="true"

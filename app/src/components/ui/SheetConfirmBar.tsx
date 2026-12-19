@@ -24,7 +24,7 @@ export function SheetConfirmBar({
   return (
     <div
       className={[
-        'w-full px-4 py-3 bg-[#FAFAF8] border-t border-[#E4E4E0]',
+        'w-full px-4 py-3 bg-[#F7F7F8] border-t border-[#E4E4E0]',
         'grid grid-cols-[1fr_auto_1fr] items-center gap-2',
         className,
       ].join(' ')}

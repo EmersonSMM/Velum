@@ -83,20 +83,20 @@ export function TabBoxBar<T extends string = string>({
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
             className={[
-              'relative h-10 px-0.5 sm:px-3 inline-flex items-center justify-center gap-1.5',
+              'relative h-10 px-0.5 inline-flex items-center justify-center gap-1.5',
               'rounded-none text-xs tracking-normal sm:tracking-[0.02em] transition-colors duration-150 select-none cursor-pointer',
               'focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-[-2px] focus-visible:z-10',
               'disabled:opacity-40 disabled:cursor-not-allowed',
               isActive
-                ? 'bg-[#D8FF1F] text-[#111111] font-medium'
-                : 'bg-[#FFFFFF] text-[#111111] hover:bg-[#FAFAF8]',
+                ? 'bg-[#C3AEFF] text-[#111111] font-medium'
+                : 'bg-[#FFFFFF] text-[#111111] hover:bg-[#F7F7F8]',
             ].join(' ')}
           >
             <span className="truncate">{tab.label}</span>
             {tab.modified ? (
               <span
                 aria-hidden="true"
-                className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#D8FF1F] border border-[#111111]"
+                className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#C3AEFF] border border-[#111111]"
               />
             ) : null}
           </button>

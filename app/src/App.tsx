@@ -516,7 +516,7 @@ export function App() {
   return (
     <>
       {activePhoto ? (
-        <Suspense fallback={<div className="h-[100dvh] bg-[#FAFAF8]" />}>
+        <Suspense fallback={<div className="h-[100dvh] bg-[#F7F7F8]" />}>
         <EditorView
           photo={activePhoto}
           customLuts={customLuts}

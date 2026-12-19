@@ -6,12 +6,12 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-velum-canvas: #fafaf8;
+  --color-velum-canvas: #F7F7F8;
   --color-velum-surface: #ffffff;
   --color-velum-ink: #111111;
   --color-velum-muted: #595959;
   --color-velum-divider: #e4e4e0;
-  --color-velum-lime: #d8ff1f;
+  --color-velum-accent: #C3AEFF;
 }
 
 /*

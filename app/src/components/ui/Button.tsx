@@ -13,11 +13,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#111111] text-[#FAFAF8] border border-[#111111] hover:bg-[#262626] active:bg-[#000000]',
+    'bg-[#111111] text-[#F7F7F8] border border-[#111111] hover:bg-[#262626] active:bg-[#000000]',
   secondary:
-    'bg-[#FFFFFF] text-[#111111] border border-[#111111] hover:bg-[#FAFAF8] active:bg-[#E4E4E0]/40',
+    'bg-[#FFFFFF] text-[#111111] border border-[#111111] hover:bg-[#F7F7F8] active:bg-[#E4E4E0]/40',
   accent:
-    'bg-[#D8FF1F] text-[#111111] border border-[#111111] hover:brightness-[0.96] active:brightness-[0.92]',
+    'bg-[#C3AEFF] text-[#111111] border border-[#111111] hover:brightness-[0.96] active:brightness-[0.92]',
   ghost:
     'bg-transparent text-[#111111] border border-transparent hover:border-[#E4E4E0] hover:bg-[#FFFFFF]',
 };
@@ -62,7 +62,7 @@ export function Button({
       {modified ? (
         <span
           aria-hidden="true"
-          className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#D8FF1F] border border-[#111111]"
+          className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#C3AEFF] border border-[#111111]"
         />
       ) : null}
     </button>

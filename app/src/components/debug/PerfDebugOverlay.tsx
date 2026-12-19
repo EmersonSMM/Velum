@@ -78,7 +78,7 @@ export function PerfDebugOverlay({
           onClick={() => setExpanded((v) => !v)}
           className="text-left font-medium tracking-[0.04em] cursor-pointer flex items-center gap-1.5"
         >
-          <span className="inline-block w-2 h-2 bg-[#D8FF1F] border border-[#111111]" />
+          <span className="inline-block w-2 h-2 bg-[#C3AEFF] border border-[#111111]" />
           <span>
             {snap.fps}fps · {snap.lastFrameMs}ms (p95 {snap.p95FrameMs}) · {snap.renderWidth}×
             {snap.renderHeight}
@@ -87,7 +87,7 @@ export function PerfDebugOverlay({
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="px-1 border border-[#111111] bg-[#FAFAF8] cursor-pointer"
+          className="px-1 border border-[#111111] bg-[#F7F7F8] cursor-pointer"
         >
           {expanded ? '−' : '+'}
         </button>
@@ -159,7 +159,7 @@ export function PerfDebugOverlay({
               type="button"
               disabled={busyLabel !== null}
               onClick={() => void runAction('+12MP', () => onImportTestPhoto(12))}
-              className="px-1.5 py-1 border border-[#111111] bg-[#FAFAF8] cursor-pointer disabled:opacity-40"
+              className="px-1.5 py-1 border border-[#111111] bg-[#F7F7F8] cursor-pointer disabled:opacity-40"
             >
               +12MP
             </button>
@@ -167,7 +167,7 @@ export function PerfDebugOverlay({
               type="button"
               disabled={busyLabel !== null}
               onClick={() => void runAction('+48MP', () => onImportTestPhoto(48))}
-              className="px-1.5 py-1 border border-[#111111] bg-[#FAFAF8] cursor-pointer disabled:opacity-40"
+              className="px-1.5 py-1 border border-[#111111] bg-[#F7F7F8] cursor-pointer disabled:opacity-40"
             >
               +48MP
             </button>
@@ -182,7 +182,7 @@ export function PerfDebugOverlay({
                       window.__VELUM_PERF__?.applyStressEdit();
                     })
                   }
-                  className="px-1.5 py-1 border border-[#111111] bg-[#D8FF1F] text-[#111111] cursor-pointer disabled:opacity-40"
+                  className="px-1.5 py-1 border border-[#111111] bg-[#C3AEFF] text-[#111111] cursor-pointer disabled:opacity-40"
                 >
                   Estrés (17+)
                 </button>
@@ -253,7 +253,7 @@ export function PerfDebugOverlay({
           {busyLabel ? <div className="text-[#595959]">Ejecutando: {busyLabel}...</div> : null}
 
           {benchOutput ? (
-            <pre className="p-1.5 bg-[#FAFAF8] border border-[#E4E4E0] text-velum-9 overflow-x-auto max-h-36 whitespace-pre-wrap">
+            <pre className="p-1.5 bg-[#F7F7F8] border border-[#E4E4E0] text-velum-9 overflow-x-auto max-h-36 whitespace-pre-wrap">
               {benchOutput}
             </pre>
           ) : null}

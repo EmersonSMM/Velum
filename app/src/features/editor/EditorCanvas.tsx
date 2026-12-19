@@ -537,7 +537,7 @@ export const EditorCanvas = memo(
   }, [onShowingOriginalChange]);
 
   return (
-    <div className="relative flex-1 min-h-0 w-full bg-[#FAFAF8] flex items-center justify-center p-4 sm:p-6 lg:p-10 select-none overflow-hidden">
+    <div className="relative flex-1 min-h-0 w-full bg-[#F7F7F8] flex items-center justify-center p-4 sm:p-6 lg:p-10 select-none overflow-hidden">
       <div ref={containerRef} className="relative w-full h-full flex items-center justify-center min-h-0">
         <canvas
           ref={canvasRef}

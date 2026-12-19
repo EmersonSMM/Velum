@@ -100,8 +100,8 @@ export function SegmentedStrip<T extends string = string>({
               'disabled:opacity-40 disabled:cursor-not-allowed',
               SIZE_CLASSES[size],
               isSelected
-                ? 'bg-[#D8FF1F] text-[#111111] font-medium'
-                : 'bg-[#FFFFFF] text-[#111111] hover:bg-[#FAFAF8]',
+                ? 'bg-[#C3AEFF] text-[#111111] font-medium'
+                : 'bg-[#FFFFFF] text-[#111111] hover:bg-[#F7F7F8]',
             ].join(' ')}
           >
             {option.label}

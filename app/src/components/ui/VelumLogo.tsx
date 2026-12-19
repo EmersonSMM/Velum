@@ -23,8 +23,8 @@ export function VelumLogo({
   tone = 'dark',
   className = '',
 }: VelumLogoProps) {
-  const strokeColor = tone === 'dark' ? '#111111' : '#FAFAF8';
-  const textColor = tone === 'dark' ? 'text-[#111111]' : 'text-[#FAFAF8]';
+  const strokeColor = tone === 'dark' ? '#111111' : '#F7F7F8';
+  const textColor = tone === 'dark' ? 'text-[#111111]' : 'text-[#F7F7F8]';
   const markPx = MARK_SIZES[size];
 
   const sheetFill = tone === 'dark' ? '#FFFFFF' : '#111111';
@@ -68,7 +68,7 @@ export function VelumLogo({
         y="9"
         width="7"
         height="7"
-        fill="#D8FF1F"
+        fill="#C3AEFF"
         stroke="#111111"
         strokeWidth="1.5"
         strokeLinejoin="miter"

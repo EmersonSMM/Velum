@@ -123,14 +123,14 @@ function VisualOverlayTile({ label, thumbUrl, active, onSelect }: VisualOverlayT
         className={[
           'block aspect-[4/5] w-full overflow-hidden bg-[#111111]',
           active
-            ? 'border border-[#111111] outline outline-2 outline-[#D8FF1F] -outline-offset-3'
+            ? 'border border-[#111111] outline outline-2 outline-[#C3AEFF] -outline-offset-3'
             : 'border border-[#E4E4E0] hover:border-[#111111]',
         ].join(' ')}
       >
         {thumbUrl ? (
           <img src={thumbUrl} alt={label} className="w-full h-full object-cover block" />
         ) : (
-          <span className="w-full h-full flex items-center justify-center bg-[#FAFAF8] text-[#595959] text-xs">
+          <span className="w-full h-full flex items-center justify-center bg-[#F7F7F8] text-[#595959] text-xs">
             ×
           </span>
         )}
@@ -197,7 +197,7 @@ export const EffectsPanel = memo(function EffectsPanel({
   const renderToolControl = (id: EffectToolId, showDot: boolean): ReactNode => {
     const dot = showDot ? (
       <span
-        className="inline-block w-1.5 h-1.5 rounded-full bg-[#D8FF1F] border border-[#111111] shrink-0"
+        className="inline-block w-1.5 h-1.5 rounded-full bg-[#C3AEFF] border border-[#111111] shrink-0"
         aria-hidden="true"
       />
     ) : null;
@@ -671,7 +671,7 @@ export const EffectsPanel = memo(function EffectsPanel({
                   className={[
                     'w-1.5 h-1.5 rounded-full',
                     tool.modified
-                      ? 'bg-[#D8FF1F] border border-[#111111]'
+                      ? 'bg-[#C3AEFF] border border-[#111111]'
                       : 'bg-transparent border border-transparent',
                   ].join(' ')}
                   aria-hidden="true"

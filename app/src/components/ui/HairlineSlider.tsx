@@ -137,7 +137,7 @@ export const HairlineSlider = memo(function HairlineSlider({
           {isModified ? (
             <span
               aria-hidden="true"
-              className="inline-block h-1.5 w-1.5 rounded-full bg-[#D8FF1F] border border-[#111111]"
+              className="inline-block h-1.5 w-1.5 rounded-full bg-[#C3AEFF] border border-[#111111]"
             />
           ) : null}
         </label>

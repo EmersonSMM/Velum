@@ -421,7 +421,7 @@ export function EditorView({
   };
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-[#FAFAF8] text-[#111111] overflow-hidden">
+    <div className="h-[100dvh] flex flex-col bg-[#F7F7F8] text-[#111111] overflow-hidden">
       {/* Mobile Header (< lg) */}
       <HeaderBar
         className="lg:hidden shrink-0"

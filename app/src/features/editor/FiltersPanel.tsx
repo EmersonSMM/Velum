@@ -518,8 +518,8 @@ export const FiltersPanel = memo(function FiltersPanel({
                 'h-7 px-2.5 shrink-0 border border-[#111111] text-velum-10 uppercase tracking-[0.06em] transition-colors cursor-pointer rounded-none select-none',
                 'focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2',
                 isActive
-                  ? 'bg-[#D8FF1F] text-[#111111] font-medium'
-                  : 'bg-[#FFFFFF] text-[#111111] hover:bg-[#FAFAF8]',
+                  ? 'bg-[#C3AEFF] text-[#111111] font-medium'
+                  : 'bg-[#FFFFFF] text-[#111111] hover:bg-[#F7F7F8]',
               ].join(' ')}
               style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
             >
@@ -791,7 +791,7 @@ export const FiltersPanel = memo(function FiltersPanel({
         )}
 
         {importError ? (
-          <p className="text-velum-11 text-[#111111] border border-[#111111] bg-[#FAFAF8] px-2.5 py-1.5">
+          <p className="text-velum-11 text-[#111111] border border-[#111111] bg-[#F7F7F8] px-2.5 py-1.5">
             {importError}
           </p>
         ) : null}
@@ -834,7 +834,7 @@ const FilterTile = memo(function FilterTile({
         className={[
           'relative aspect-[4/5] w-full bg-[#E4E4E0]/40 overflow-hidden',
           active
-            ? 'border border-[#111111] outline outline-2 outline-[#D8FF1F] -outline-offset-3'
+            ? 'border border-[#111111] outline outline-2 outline-[#C3AEFF] -outline-offset-3'
             : 'border border-[#E4E4E0] hover:border-[#111111]',
         ].join(' ')}
       >
@@ -872,7 +872,7 @@ const FilterTile = memo(function FilterTile({
             className={[
               'absolute top-1 right-1 w-5 h-5 flex items-center justify-center border cursor-pointer transition-colors',
               favorite
-                ? 'bg-[#D8FF1F] text-[#111111] border-[#111111]'
+                ? 'bg-[#C3AEFF] text-[#111111] border-[#111111]'
                 : 'bg-[#FFFFFF]/85 text-[#111111] border-[#111111]/40 hover:border-[#111111]',
             ].join(' ')}
           >

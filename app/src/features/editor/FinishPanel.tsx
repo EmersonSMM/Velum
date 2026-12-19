@@ -62,7 +62,7 @@ function FramePreviewGlyph({ id }: { id: BuiltInFrameStyleId | 'none' }) {
       return <span className="text-xs text-[#595959]">×</span>;
     case 'clean':
       return (
-        <span className="w-8 h-10 bg-[#FAFAF8] border border-[#111111]/40 p-1.5 flex items-center justify-center">
+        <span className="w-8 h-10 bg-[#F7F7F8] border border-[#111111]/40 p-1.5 flex items-center justify-center">
           <span className="w-full h-full bg-[#D9D6CE]" />
         </span>
       );
@@ -70,15 +70,15 @@ function FramePreviewGlyph({ id }: { id: BuiltInFrameStyleId | 'none' }) {
       return (
         <span className="w-8 h-10 bg-[#121110] p-1 flex flex-col justify-between items-center">
           <span className="w-full flex justify-between px-0.5">
-            <span className="w-1 h-1 bg-[#FAFAF8]" />
-            <span className="w-1 h-1 bg-[#FAFAF8]" />
-            <span className="w-1 h-1 bg-[#FAFAF8]" />
+            <span className="w-1 h-1 bg-[#F7F7F8]" />
+            <span className="w-1 h-1 bg-[#F7F7F8]" />
+            <span className="w-1 h-1 bg-[#F7F7F8]" />
           </span>
           <span className="w-full flex-1 my-0.5 bg-[#D9D6CE]" />
           <span className="w-full flex justify-between px-0.5">
-            <span className="w-1 h-1 bg-[#FAFAF8]" />
-            <span className="w-1 h-1 bg-[#FAFAF8]" />
-            <span className="w-1 h-1 bg-[#FAFAF8]" />
+            <span className="w-1 h-1 bg-[#F7F7F8]" />
+            <span className="w-1 h-1 bg-[#F7F7F8]" />
+            <span className="w-1 h-1 bg-[#F7F7F8]" />
           </span>
         </span>
       );
@@ -86,8 +86,8 @@ function FramePreviewGlyph({ id }: { id: BuiltInFrameStyleId | 'none' }) {
       return (
         <span className="w-8 h-10 bg-[#121110] p-1 flex flex-col justify-between items-center">
           <span className="w-full flex justify-between px-1">
-            <span className="w-1.5 h-1 bg-[#FAFAF8]" />
-            <span className="w-1.5 h-1 bg-[#FAFAF8]" />
+            <span className="w-1.5 h-1 bg-[#F7F7F8]" />
+            <span className="w-1.5 h-1 bg-[#F7F7F8]" />
           </span>
           <span className="w-full flex-1 my-0.5 bg-[#D9D6CE] rounded-[3px]" />
           <span className="h-0.5" />
@@ -130,7 +130,7 @@ function FramePreviewGlyph({ id }: { id: BuiltInFrameStyleId | 'none' }) {
     case 'contact':
       return (
         <span className="w-8 h-10 bg-[#151513] p-1.5 flex items-center justify-center">
-          <span className="w-full h-full border border-[#FAFAF8]/80 p-0.5 flex">
+          <span className="w-full h-full border border-[#F7F7F8]/80 p-0.5 flex">
             <span className="w-full h-full bg-[#D9D6CE]" />
           </span>
         </span>
@@ -222,7 +222,7 @@ export const FinishPanel = memo(function FinishPanel({
   const renderToolControl = (id: FinishToolId, showDot: boolean): ReactNode => {
     const dot = showDot ? (
       <span
-        className="inline-block w-1.5 h-1.5 rounded-full bg-[#D8FF1F] border border-[#111111] shrink-0"
+        className="inline-block w-1.5 h-1.5 rounded-full bg-[#C3AEFF] border border-[#111111] shrink-0"
         aria-hidden="true"
       />
     ) : null;
@@ -258,9 +258,9 @@ export const FinishPanel = memo(function FinishPanel({
               >
                 <span
                   className={[
-                    'h-[56px] w-full flex items-center justify-center bg-[#FAFAF8]',
+                    'h-[56px] w-full flex items-center justify-center bg-[#F7F7F8]',
                     edit.finish.frame.id === null
-                      ? 'border border-[#111111] outline outline-2 outline-[#D8FF1F] -outline-offset-3'
+                      ? 'border border-[#111111] outline outline-2 outline-[#C3AEFF] -outline-offset-3'
                       : 'border border-[#E4E4E0] hover:border-[#111111]',
                   ].join(' ')}
                 >
@@ -302,7 +302,7 @@ export const FinishPanel = memo(function FinishPanel({
                       className={[
                         'h-[56px] w-full flex items-center justify-center bg-[#FFFFFF]',
                         isActive
-                          ? 'border border-[#111111] outline outline-2 outline-[#D8FF1F] -outline-offset-3'
+                          ? 'border border-[#111111] outline outline-2 outline-[#C3AEFF] -outline-offset-3'
                           : 'border border-[#E4E4E0] hover:border-[#111111]',
                       ].join(' ')}
                     >
@@ -622,7 +622,7 @@ export const FinishPanel = memo(function FinishPanel({
                   className={[
                     'w-1.5 h-1.5 rounded-full',
                     tool.modified
-                      ? 'bg-[#D8FF1F] border border-[#111111]'
+                      ? 'bg-[#C3AEFF] border border-[#111111]'
                       : 'bg-transparent border border-transparent',
                   ].join(' ')}
                   aria-hidden="true"

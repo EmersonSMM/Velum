@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Velum icon">
   <title>Velum</title>
   <!-- Warm gallery paper canvas -->
-  <rect x="0" y="0" width="32" height="32" fill="#FAFAF8" />
+  <rect x="0" y="0" width="32" height="32" fill="#F7F7F8" />
   <!-- Back vellum sheet (upper-right) -->
   <rect
     x="11"
@@ -30,7 +30,7 @@
     y="9"
     width="7"
     height="7"
-    fill="#D8FF1F"
+    fill="#C3AEFF"
     stroke="#111111"
     stroke-width="1.5"
     stroke-linejoin="miter"

@@ -265,7 +265,7 @@ export function LibraryView({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="min-h-[100dvh] flex flex-col bg-[#FAFAF8] text-[#111111]"
+      className="min-h-[100dvh] flex flex-col bg-[#F7F7F8] text-[#111111]"
     >
       <input
         ref={fileInputRef}
@@ -419,7 +419,7 @@ export function LibraryView({
       {isDraggingFiles ? (
         <div
           aria-live="polite"
-          className="pointer-events-none fixed inset-0 z-50 bg-[#FAFAF8]/95 p-5 sm:p-10 flex items-center justify-center"
+          className="pointer-events-none fixed inset-0 z-50 bg-[#F7F7F8]/95 p-5 sm:p-10 flex items-center justify-center"
         >
           <div className="w-full h-full border border-dashed border-[#111111] flex items-center justify-center">
             <p

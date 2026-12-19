@@ -20,12 +20,12 @@ type StudioTabId = 'filters' | 'adjust' | 'effects' | 'finish';
 type ExportFormat = 'jpg' | 'png';
 
 const PALETTE_SWATCHES = [
-  { hex: '#FAFAF8', token: '--velum-bg-canvas', border: true },
+  { hex: '#F7F7F8', token: '--velum-bg-canvas', border: true },
   { hex: '#FFFFFF', token: '--velum-bg-surface', border: true },
   { hex: '#111111', token: '--velum-ink-primary', border: false },
   { hex: '#595959', token: '--velum-ink-secondary', border: false },
   { hex: '#E4E4E0', token: '--velum-border-subtle', border: true },
-  { hex: '#D8FF1F', token: '--velum-accent-lime', border: true, strongBorder: true },
+  { hex: '#C3AEFF', token: '--velum-accent', border: true, strongBorder: true },
 ] as const;
 
 function EditorialSampleFrame({ variant }: { variant: 'original' | 'edited' }) {
@@ -100,7 +100,7 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAFAF8] text-[#111111]">
+    <div className="min-h-screen bg-[#F7F7F8] text-[#111111]">
       <HeaderBar
         sticky
         left={
@@ -142,7 +142,7 @@ export function StyleguidePage({ onNavigateStudio }: StyleguidePageProps) {
             {t('styleguide.brand')}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 border border-[#111111] divide-y sm:divide-y-0 sm:divide-x divide-[#111111]">
-            <div className="p-8 bg-[#FAFAF8] flex items-center justify-between gap-6">
+            <div className="p-8 bg-[#F7F7F8] flex items-center justify-between gap-6">
               <VelumLogo variant="lockup" size="lg" tone="dark" />
               <VelumLogo variant="mark" size="lg" tone="dark" />
             </div>

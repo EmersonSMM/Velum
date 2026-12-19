@@ -168,7 +168,7 @@ const MasonryTile = memo(function MasonryTile({
           <div
             className={[
               'pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center justify-center',
-              'bg-[#D8FF1F] text-[#111111] border border-[#111111]',
+              'bg-[#C3AEFF] text-[#111111] border border-[#111111]',
               filterLabel
                 ? 'px-1.5 py-0.5 text-velum-10 leading-none font-mono font-medium uppercase tracking-[0.06em] max-w-[116px] truncate'
                 : 'h-4 w-4',
@@ -204,7 +204,7 @@ const MasonryTile = memo(function MasonryTile({
             'transition-opacity duration-150',
             'focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2',
             selected
-              ? 'opacity-100 bg-[#D8FF1F] text-[#111111] border border-[#111111]'
+              ? 'opacity-100 bg-[#C3AEFF] text-[#111111] border border-[#111111]'
               : selectionMode
                 ? 'opacity-100 bg-[#FFFFFF]/92 text-[#111111] border border-[#111111] hover:bg-[#FFFFFF]'
                 : 'opacity-0 group-hover:opacity-100 bg-[#FFFFFF]/92 text-[#111111] border border-[#111111] hover:bg-[#FFFFFF]',
@@ -230,13 +230,13 @@ const MasonryTile = memo(function MasonryTile({
           ) : null}
         </button>
 
-        {/* WCAG AA Selection Double Outline: 1px outer #111111 + 2px inner #D8FF1F */}
+        {/* WCAG AA Selection Double Outline: 1px outer #111111 + 2px inner #C3AEFF */}
         {selected ? (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 z-10 border border-[#111111]"
           >
-            <div className="w-full h-full border-2 border-[#D8FF1F]" />
+            <div className="w-full h-full border-2 border-[#C3AEFF]" />
           </div>
         ) : null}
       </div>
@@ -291,7 +291,7 @@ export const MasonryGrid = memo(function MasonryGrid({
   return (
     <section
       aria-label={t('nav.library')}
-      className="w-full bg-[#FAFAF8] px-3 sm:px-5 pt-4 sm:pt-5 pb-6"
+      className="w-full bg-[#F7F7F8] px-3 sm:px-5 pt-4 sm:pt-5 pb-6"
     >
       <div className="columns-2 sm:columns-3 lg:columns-4 xl:columns-5 gap-3 sm:gap-4">
         {visiblePhotos.map((photo) => {

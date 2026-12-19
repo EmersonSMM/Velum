@@ -296,7 +296,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
             aria-valuemax={100}
           >
             <div
-              className="h-full bg-[#D8FF1F] border-r border-[#111111] transition-[width] duration-100"
+              className="h-full bg-[#C3AEFF] border-r border-[#111111] transition-[width] duration-100"
               style={{ width: `${Math.max(4, Math.round(progress * 100))}%` }}
             />
           </div>
@@ -304,7 +304,7 @@ export function ExportDialog({ open, photos, customLuts, onClose }: ExportDialog
 
         {errorMessage ? (
           <div className="space-y-2">
-            <p className="text-xs text-[#111111] border border-[#111111] bg-[#FAFAF8] px-3 py-2">
+            <p className="text-xs text-[#111111] border border-[#111111] bg-[#F7F7F8] px-3 py-2">
               {errorMessage}
               {errorDetail && isDebugMode() ? ` — ${errorDetail}` : null}
             </p>

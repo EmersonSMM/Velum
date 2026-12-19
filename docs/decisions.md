@@ -67,7 +67,7 @@ Este documento registra las decisiones técnicas, de diseño y de cumplimiento *
 - **Fecha:** 2026-12-15
 - **Fase:** Fase 2 – Arquitectura y Diseño
 - **Estado:** Aprobada
-- **Decisión:** El editor se organiza en exactamente **4 pestañas** excluyentes: **Filtros**, **Ajustes**, **Efectos** y **Acabado** (Marcos + Fecha/Texto). Se omite una pestaña separada de historial; cada control modificado muestra un punto indicador lima (`6px` con borde `#111111`) y el editor provee Deshacer/Rehacer + Restablecer.
+- **Decisión:** El editor se organiza en exactamente **4 pestañas** excluyentes: **Filtros**, **Ajustes**, **Efectos** y **Acabado** (Marcos + Fecha/Texto). Se omite una pestaña separada de historial; cada control modificado muestra un punto indicador lavanda (`6px` con borde `#111111`) y el editor provee Deshacer/Rehacer + Restablecer.
 
 ## ADR-009 — Ajustes Esenciales en MVP
 - **Fecha:** 2026-12-15

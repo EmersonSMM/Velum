@@ -95,7 +95,7 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
         type="button"
         onClick={() => void handleClick()}
         className={[
-          'inline-flex h-8 items-center gap-2 border border-[#111111] px-3 text-velum-11 uppercase tracking-[0.06em] text-[#111111] bg-[#FFFFFF] hover:bg-[#D8FF1F] transition-colors cursor-pointer select-none',
+          'inline-flex h-8 items-center gap-2 border border-[#111111] px-3 text-velum-11 uppercase tracking-[0.06em] text-[#111111] bg-[#FFFFFF] hover:bg-[#C3AEFF] transition-colors cursor-pointer select-none',
           className,
         ].join(' ')}
         style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
@@ -142,7 +142,7 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
               {steps.map((step, index) => (
                 <li key={step} className="flex items-start gap-3 text-sm text-[#111111]">
                   <span
-                    className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[#111111] bg-[#D8FF1F] text-velum-11"
+                    className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[#111111] bg-[#C3AEFF] text-velum-11"
                     style={{ fontFamily: "var(--velum-font-mono, 'DM Mono', monospace)" }}
                   >
                     {index + 1}
